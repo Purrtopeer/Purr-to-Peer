@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+Purr-to-Peer · Copyright © 2026 Purr-to-Peer (x.com/purrtopeer)
+three.js (in assets/game.js) · Copyright © 2010-2025 three.js authors
+
+The MIT License. Both are used under it:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Purr-to-Peer</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+<div id="boot"><div class="bk">MESH OS · CHEDDARFORD</div><div class="bt">PURR<span>-TO-</span>PEER</div><div class="bbar"><i id="boot-bar"></i></div><div id="boot-msg">Loading…</div><div id="boot-err" class="hidden"></div></div>
+<script>
+// (v50) The error screens: texts L-11 to L-21 of the text list. A plain script in ES5 (the build minifies it and fails if
+// it uses newer syntax), apart from the game's module, so it still works where the module can't run (an old browser).
+// main.js calls ppErr.start() first thing, ppErr.fail() when the game can't start, ppErr.live() once it runs and
+// ppErr.lost() when the device takes the graphics back during play, and sets ppErr.state to a function that says what
+// the game is doing. Every other error (window errors, promises nobody caught, a shader that doesn't compile) comes in
+// through ppErr.note(). Nothing is stored or sent anywhere: the player copies the details and sends them.
+(function (W, D) {
+  var V = 'v65', // the build number shown in the details: raise it with each delivery
+    T = {
+      head: "Purr-to-Peer couldn't boot on this device. Send these details if you need a fix:", // L-11
+      gl: 'WebGL 2 is not available in this browser, so Purr-to-Peer cannot start. Try a recent Safari, Chrome or Firefox.', // L-12
+      lost: 'The graphics context was lost (the device may be low on memory). Close other tabs and reload to try again.', // L-13
+      play: 'The game hit an error and may still run. If something stops working, use RELOAD.', // L-14
+      reload: 'RELOAD', copy: 'COPY DETAILS', copied: 'COPIED', sel: 'TEXT SELECTED', // L-15, L-17, L-18, L-19
+      fail: 'Loading stopped with an error. Use RELOAD to try again.', // L-20
+      old: "This browser can't run the game's code. Update it, or try a recent Safari, Chrome or Firefox." // L-21
+    },
+    E = W.ppErr = { dead: false, state: null },
+    log = [], seen = {}, shut = {}, why = '', gpu = '', started = false, live = false, stall = 0;
+
+  function $(id) { return D.getElementById(id); }
+  function el(tag, id, text, parent) {
+    var e = D.createElement(tag);
+    if (id) e.id = id;
+    if (text) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  // (blur: so the game's Space or Enter can't press it again)
+  function button(parent, text, cls, go) {
+    var b = el('button', '', text, parent);
+    b.className = cls;
+    b.onclick = function () { b.blur(); go(b); };
+    return b;
+  }
+  function reload() { W.location.reload(); }
+
+  // An error as text: its message, then up to three places in the code, by file name only (no address)
+  function say(e, at) {
+    var m = e && e.message ? (e.name ? e.name + ': ' : '') + e.message : String(e),
+      s = e && e.stack ? String(e.stack).split('\n') : [];
+    if (s.length && e.message && s[0].indexOf(e.message) >= 0) s.shift(); // Chrome starts the stack with the message
+    return (m + (at || '') + '\n' + s.slice(0, 3).join('\n')).replace(/[^\s(@]*\/([^\/\s)]+:\d+:\d+)/g, '$1')
+      .replace(/\s+$/, '').slice(0, 600);
+  }
+  // One entry per different error (the first six), with what the game was doing when it first came
+  function add(e, at) {
+    var t = say(e, at), k = t.split('\n')[0], x = seen[k];
+    if (x) { x.n++; return x; }
+    if (log.length > 5) return null;
+    x = seen[k] = { k: k, t: t, n: 1, s: '' };
+    try { x.s = E.state ? E.state() : ''; } catch (er) {}
+    log.push(x);
+    return x;
+  }
+  // The graphics chip, from a test context that is given back at once
+  function graphics() {
+    if (gpu) return gpu;
+    try {
+      var c = D.createElement('canvas'), g = c.getContext('webgl2'), v = g ? 2 : 1, x, l;
+      g = g || c.getContext('webgl');
+      if (!g) return (gpu = 'no WebGL');
+      x = g.getExtension('WEBGL_debug_renderer_info');
+      gpu = 'WebGL ' + v + ': ' + g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER);
+      l = g.getExtension('WEBGL_lose_context');
+      if (l) l.loseContext();
+    } catch (er) { gpu = 'WebGL ?'; }
+    return gpu;
+  }
+  // The details: game and build, each error with what the game was doing, the browser, the screen and graphics chip
+  function details() {
+    var n = W.navigator, out = [D.title + ' ' + V], i, x;
+    for (i = 0; i < log.length; i++) {
+      x = log[i];
+      out.push((x.s ? x.s + '\n' : '') + x.t + (x.n > 1 ? ' (x' + x.n + ')' : ''));
+    }
+    out.push(n.userAgent, W.innerWidth + 'x' + W.innerHeight + ' @' + (W.devicePixelRatio || 1) + (n.maxTouchPoints > 0 ? ', touch' : '') +
+      (n.hardwareConcurrency ? ', ' + n.hardwareConcurrency + ' cores' : '') + (n.deviceMemory ? ', ' + n.deviceMemory + ' GB' : '') + ', ' + graphics());
+    return out.join('\n');
+  }
+  // Copy the details: the old way first (it also works inside the game's sandboxed frame), then the clipboard API.
+  // Where the browser allows neither, the details are selected, to copy by hand.
+  function copy(b, box, fill) {
+    var t = (why ? why + '\n\n' : '') + details(), ok = false, s = el('span', '', t, D.body), g = W.getSelection(), r, c = W.navigator.clipboard;
+    s.style.cssText = 'position:fixed;top:0;left:0;clip:rect(0,0,0,0);white-space:pre;-webkit-user-select:text;user-select:text';
+    try { r = D.createRange(); r.selectNodeContents(s); g.removeAllRanges(); g.addRange(r); ok = D.execCommand('copy'); } catch (er) {}
+    try { g.removeAllRanges(); } catch (er) {}
+    D.body.removeChild(s);
+    function done() { b.textContent = T.copied; }
+    function byHand() {
+      if (fill) box.textContent = t;
+      try { r = D.createRange(); r.selectNodeContents(box); g.removeAllRanges(); g.addRange(r); } catch (er) {}
+      b.textContent = T.sel;
+    }
+    if (ok) done();
+    else if (c && c.writeText) c.writeText(t).then(done, byHand);
+    else byHand();
+  }
+
+  // The loading screen turned into the start error: L-11, then the reason and the details, RELOAD and COPY DETAILS
+  function showBoot() {
+    var b = $('boot'), box = $('boot-err'), row;
+    if (!b || !box) return;
+    b.className = 'err';
+    $('boot-msg').textContent = T.head;
+    if (!box.firstChild) {
+      el('p', 'boot-why', '', box);
+      el('pre', 'boot-log', '', box);
+      row = el('div', 'boot-do', '', b);
+      button(row, T.reload, 'eb go', reload);
+      button(row, T.copy, 'eb', function (bt) { copy(bt, box, false); });
+    }
+    box.className = '';
+    $('boot-why').textContent = why;
+    $('boot-log').textContent = details();
+  }
+  // During play: a notice at the top with L-14, the latest error, COPY DETAILS, RELOAD and a close button. Closed, it
+  // stays closed for the errors it has shown (one that repeats every frame doesn't bring it back), not for new ones.
+  function notice(x) {
+    if (shut[x.k]) return;
+    var n = $('errline'), row;
+    if (!n) {
+      n = el('div', 'errline', '', $('app') || D.body);
+      n.setAttribute('role', 'alert');
+      el('p', '', T.play, n);
+      n.pre = el('pre', '', '', n);
+      row = el('div', '', '', n);
+      button(row, T.copy, 'eb', function (b) { copy(b, n.pre, true); });
+      button(row, T.reload, 'eb go', reload);
+      button(n, '\u00d7', 'ex', function () { for (var k in seen) shut[k] = 1; n.parentNode.removeChild(n); });
+    }
+    n.pre.textContent = x.k + (x.n > 1 ? ' (x' + x.n + ')' : '');
+  }
+
+  // while loading: if it hasn't finished 15 s after an error, show the start error with what came in
+  function wait() {
+    clearTimeout(stall);
+    stall = setTimeout(function () { E.fail('fail'); }, 15000);
+  }
+  E.start = function () {
+    started = true;
+    if (log.length) wait(); // errors from before the game's code ran
+  };
+  // The game can't start. hard: for good (no WebGL 2, graphics lost, the loading code threw, an old browser);
+  // otherwise loading may still finish (then the game starts and the notice shows the errors)
+  E.fail = function (key, e, hard) {
+    if (live) return E.note(e);
+    if (e != null) add(e);
+    if (hard ? !E.dead : !why) why = T[key] || T.fail;
+    if (hard) E.dead = true;
+    clearTimeout(stall);
+    showBoot();
+  };
+  E.note = function (e, at) {
+    var x = add(e, at);
+    if (!started) return; // the game's code hasn't run yet: the check at DOMContentLoaded decides
+    if (live) return x && notice(x);
+    if (E.dead || $('boot').className === 'err') return showBoot();
+    wait();
+  };
+  E.live = function () {
+    live = true;
+    clearTimeout(stall);
+    if (log.length) notice(log[log.length - 1]);
+  };
+  E.lost = function () {
+    if ($('lost')) return;
+    var b = el('button', 'lost', '', $('app') || D.body);
+    el('span', '', T.lost, b);
+    el('b', '', T.reload, b);
+    b.onclick = reload;
+  };
+  W.addEventListener('error', function (ev) {
+    var f = ev.filename ? ' [' + String(ev.filename).split('/').pop() + ':' + ev.lineno + ':' + ev.colno + ']' : '';
+    try { E.note(ev.error || ev.message || 'Script error', f); } catch (er) {}
+  });
+  W.addEventListener('unhandledrejection', function (ev) {
+    try { E.note(ev.reason); } catch (er) {}
+  });
+  // Module scripts run before this event, so if the game's code hasn't started by now, this browser couldn't run it
+  D.addEventListener('DOMContentLoaded', function () {
+    if (!started) E.fail('old', log.length ? null : 'The game module did not run.', true);
+  });
+})(window, document);
+</script>
+<svg id="sprite" aria-hidden="true">
+  <symbol id="i-sig" viewBox="0 0 24 24"><path d="M2 20h3.6v-4.5H2zM7.5 20h3.6v-8.5H7.5zM13 20h3.6V8H13zM18.4 20H22V3.5h-3.6z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9 9 0 1 0 11.1 11.1z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2.5 10h3l1.4-2.2h5.2L13.5 10h1a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 1 18.5v-7A1.5 1.5 0 0 1 2.5 10zM8.5 11.8a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"/><path d="M15 8.4h8v6.6h-8zM16.6 8.4V6.6a2.4 2.4 0 0 1 4.8 0v1.8h-1.5V6.6a.9.9 0 0 0-1.8 0v1.8z" stroke="#0e1d33" stroke-width="1.6" paint-order="stroke"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2.5 10h3l1.4-2.2h5.2L13.5 10h1a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 1 18.5v-7A1.5 1.5 0 0 1 2.5 10zM8.5 11.8a3 3 0 1 0 0 6 3 3 0 1 0 0-6z"/><path d="M15 8.4h8v6.6h-8zM16.6 8.4V4.8a2.4 2.4 0 0 1 4.8 0v.9h-1.5v-.9a.9.9 0 0 0-1.8 0v3.6z" stroke="#0e1d33" stroke-width="1.6" paint-order="stroke"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.2 1.4 12c1.4 2.8 5.2 7 10.6 7s9.2-4.2 10.6-7C21.2 9.2 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8zm0 2.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4z"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5C6.6 5 2.8 9.2 1.4 12c1.4 2.8 5.2 7 10.6 7s9.2-4.2 10.6-7C21.2 9.2 17.4 5 12 5zm0 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8z" opacity=".55"/><path d="M3.6 2.2l18.2 18.2-1.6 1.6L2 3.8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4.5L13 4.5v15L7.5 15H3z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 5.8a8.8 8.8 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-scrap" viewBox="0 0 24 24"><path d="M11.4 1.8l1.5 3.8-2.4 3.6 2.3 3.6-2.5 3.7 1.2 5.7-8.3-5V6.9zM14.4 2.4l7 4.1V17l-7.6 4.6-1.2-5.2 2.5-3.6-2.3-3.6 2.4-3.6z"/></symbol>
+  <symbol id="i-nip" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M4.5 19.5C4.5 10 11 3.6 21.5 2.5c0 11-6.6 17.7-14.6 17.7L4 23.2l-1.6-1.5 3-3zm2.6-1.3c4.4-1.3 8.6-5.6 10.7-11-4.6 2.3-8.8 6.4-10.7 11z"/></symbol>
+  <symbol id="i-kill" viewBox="0 0 24 24"><path d="M5 2.6l7 7 7-7 2.4 2.4-7 7 7 7-2.4 2.4-7-7-7 7-2.4-2.4 7-7-7-7z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21.5S3.5 16 3.5 9.8A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.8c0 6.2-8.5 11.7-8.5 11.7z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 2l8.5 8.5h-5.3V15H8.8v-4.5H3.5zM8.8 17h6.4v4.5H8.8z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 1L3.8 14h6.4L8.6 23l10.1-13.4h-6.4z"/></symbol>
+  <symbol id="p-purr" viewBox="0 0 24 24"><path d="M4 3l4.6 4.3a9 9 0 0 1 6.8 0L20 3l.6 8.2A8.6 8.6 0 0 1 12 22a8.6 8.6 0 0 1-8.6-10.8z"/><rect x="1.2" y="11" width="3.2" height="5" rx="1.4" fill="#00e5ff"/><rect x="19.6" y="11" width="3.2" height="5" rx="1.4" fill="#00e5ff"/></symbol>
+  <symbol id="p-kid" viewBox="0 0 24 24"><circle cx="5.2" cy="6.2" r="4"/><circle cx="18.8" cy="6.2" r="4"/><path d="M12 5c4.6 0 7 3.4 7 7.4 0 3.2-2.8 6-7 9.6-4.2-3.6-7-6.4-7-9.6C5 8.4 7.4 5 12 5z"/><rect x="2" y="12" width="3" height="4.6" rx="1.3" fill="#fff" fill-opacity=".85"/><rect x="19" y="12" width="3" height="4.6" rx="1.3" fill="#fff" fill-opacity=".85"/></symbol><symbol id="p-net" viewBox="0 0 24 24"><path d="M12 3.5 19.5 8v8L12 20.5 4.5 16V8zM12 3.5v17M4.5 8l15 8M19.5 8l-15 8" fill="none" stroke="#4fe3ff" stroke-width="1.1" opacity=".75"/><g fill="#dff9ff"><circle cx="12" cy="3.5" r="1.9"/><circle cx="19.5" cy="8" r="1.9"/><circle cx="19.5" cy="16" r="1.9"/><circle cx="12" cy="20.5" r="1.9"/><circle cx="4.5" cy="16" r="1.9"/><circle cx="4.5" cy="8" r="1.9"/><circle cx="12" cy="12" r="2.6" fill="#4fe3ff"/></g></symbol>
+    <symbol id="p-royal" viewBox="0 0 24 24"><circle cx="5" cy="8.6" r="3.7"/><circle cx="19" cy="8.6" r="3.7"/><path d="M12 7.4c4.6 0 7 3.2 7 7 0 3-2.8 5.6-7 8.6-4.2-3-7-5.6-7-8.6 0-3.8 2.4-7 7-7z"/><path d="M6.9 7.2V3.6l1.5-.9v2.7H9V2.4l1.5-.9v3.9h.6V.9L12 0l.9.9v4.5h.6V1.5l1.5.9v3h.6V2.7l1.5.9v3.6z" fill="#fff" fill-opacity=".9"/></symbol>
+  <symbol id="p-mouse" viewBox="0 0 24 24"><circle cx="6" cy="7" r="3.6"/><circle cx="18" cy="7" r="3.6"/><path d="M12 4.4c4.6 0 7.2 3.3 7.2 7.2 0 3.5-3 6.6-7.2 10.8-4.2-4.2-7.2-7.3-7.2-10.8 0-3.9 2.6-7.2 7.2-7.2z"/></symbol>
+  <symbol id="p-tom" viewBox="0 0 24 24"><path d="M4 3l4.6 4.3a9 9 0 0 1 6.8 0L20 3l.6 8.2A8.6 8.6 0 0 1 12 22a8.6 8.6 0 0 1-8.6-10.8z"/></symbol>
+  <symbol id="i-paw" viewBox="0 0 24 24"><ellipse cx="12" cy="16.2" rx="5.2" ry="4.4"/><ellipse cx="4.9" cy="10.4" rx="2.2" ry="2.8"/><ellipse cx="9.2" cy="6.2" rx="2.2" ry="2.9"/><ellipse cx="14.8" cy="6.2" rx="2.2" ry="2.9"/><ellipse cx="19.1" cy="10.4" rx="2.2" ry="2.8"/></symbol>
+  <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M2.6 19.4l9.2-9.2 2 2-9.2 9.2z"/><path d="M9.6 5.6L13.8 1.4l7.6 4.4-2.1 2.1-3-1.4-1.9 1.9 2.1 2.1-2.1 2.1z"/><path d="M17.5 13.5h2v9.5h-2zM15 23h7v-1.5h-7z"/><circle cx="18.5" cy="12" r="1.7"/></symbol>
+  <symbol id="i-dyn" viewBox="0 0 24 24"><path d="M7 9.6V8a5 5 0 0 1 10 0v1.6zM7 14.4V16a5 5 0 0 0 10 0v-1.6z"/><circle cx="12" cy="12" r="1.5"/><ellipse cx="12" cy="12" rx="10.6" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.7" transform="rotate(-18 12 12)"/></symbol>
+  <symbol id="i-ladder" viewBox="0 0 24 24"><path d="M5.5 1.5h2.4v21H5.5zM16.1 1.5h2.4v21h-2.4zM7.9 5h8.2v2.2H7.9zM7.9 10.2h8.2v2.2H7.9zM7.9 15.4h8.2v2.2H7.9z"/></symbol>
+  <symbol id="i-mast" viewBox="0 0 24 24"><path d="M10.9 8.5h2.2V21h-2.2zM7.5 21h9v2h-9z"/><circle cx="12" cy="6.3" r="2.4"/><path d="M7.7 2.6a6 6 0 0 0 0 7.4M16.3 2.6a6 6 0 0 1 0 7.4M4.8 .8a9.6 9.6 0 0 0 0 11M19.2 .8a9.6 9.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M12 1.8a7.2 7.2 0 0 0-4.4 12.9c.9.7 1.4 1.5 1.4 2.5h6c0-1 .5-1.8 1.4-2.5A7.2 7.2 0 0 0 12 1.8zM9 18.6h6v1.5H9zM10.2 21.3h3.6v1.2h-3.6z"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 6h18a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 21 18H3a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3 6zm1.5 2.5v2h2v-2zm4.3 0v2h2v-2zm4.3 0v2h2v-2zm4.3 0v2h2v-2zM4.5 12.8v2h2v-2zm4.3 0v2h6.3v-2zm8.6 0v2h2v-2z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M2 5.5h11v2.2H2zM18 5.5h4v2.2h-4zM2 16.3h4v2.2H2zM11 16.3h11v2.2H11z"/><circle cx="15.5" cy="6.6" r="2.7"/><circle cx="8.5" cy="17.4" r="2.7"/></symbol>
+  <symbol id="i-gun" viewBox="0 0 24 24"><path d="M1.5 8.5h14.8l2.6-2h3.6v5.6h-4.2l-1.1 2.1h-4.1l-1.2 5.3H6.8l1.1-5.3H1.5z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.8"/><path d="M12 .5v5.2M12 18.3v5.2M.5 12h5.2M18.3 12h5.2" stroke="currentColor" stroke-width="2.2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M2.5 5.5L8.5 3.5l7 2.5 6-2v14.5l-6 2-7-2.5-6 2zM8.5 3.5v14M15.5 6v14.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1l2.6 7 7.4.9-6 4.2 2.4 8.9L12 17.4 5.6 22l2.4-8.9-6-4.2 7.4-.9zM12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4z"/></symbol>
+  <symbol id="i-fish" viewBox="0 0 24 24"><path d="M1.5 12c3-4.6 7.8-6.2 12-4.8 2 .7 3.6 2 4.6 3.4l4.4-3.1v9l-4.4-3.1c-1 1.4-2.6 2.7-4.6 3.4-4.2 1.4-9-.2-12-4.8z"/><circle cx="7" cy="11" r="1.3" fill="#0b1626"/></symbol>
+  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M4.5 9c5-2 10 0 15 4M4 14c4-1 9 1 12 5M8 3.8c3 3 4 8 3.5 15" fill="none" stroke="#0b1626" stroke-width="1.6"/></symbol>
+  <symbol id="i-laser" viewBox="0 0 24 24"><rect x="1.5" y="13" width="9" height="4.5" rx="1.5" transform="rotate(-30 6 15)"/><path d="M10.5 11.6L21 5.5" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/><circle cx="21" cy="5.5" r="2.4"/></symbol>
+  <symbol id="i-yarn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5 7.5c4 .5 9 3.5 12.5 9M3.3 12.5c4.5 0 9 2.8 11 8.2M9 2.8c3.5 2.5 8 4 12.2 3.4" fill="none" stroke="#0b1626" stroke-width="1.6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.5l9 3.5v6.5c0 5.4-3.8 9.6-9 11-5.2-1.4-9-5.6-9-11V5z"/><path d="M12 6l1.6 3.4 3.6.4-2.7 2.4.8 3.6L12 14l-3.3 1.8.8-3.6-2.7-2.4 3.6-.4z" fill="#0b1626"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M13 3.5l8.5 8.5-8.5 8.5-2.4-2.4 4.4-4.4H2.5v-3.4H15l-4.4-4.4z"/><path d="M2.5 5.5h6v2h-6zM2.5 16.5h6v2h-6z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 1.5c4 5.4 7.5 9.4 7.5 13.3a7.5 7.5 0 0 1-15 0C4.5 10.9 8 6.9 12 1.5z"/></symbol>
+  <symbol id="i-vac" viewBox="0 0 24 24"><path d="M5.6 5.2L6.2 1l3.4 2.6zM18.4 5.2L17.8 1l-3.4 2.6z"/><circle cx="12" cy="13" r="9.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="13" r="2.4"/><path d="M12 7.6a5.4 5.4 0 0 1 5.4 5.4M12 18.4A5.4 5.4 0 0 1 6.6 13" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M2 2h20v20H2z M8.7 2v20M15.3 2v20M2 8.7h20M2 15.3h20" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.8 6.5L9 12.5h3l-1 5 4-6.5h-3z"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 9.5h3.2L7.8 7h6.4l1.6 2.5H18a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 19v-8A1.5 1.5 0 0 1 3 9.5z"/><circle cx="10.5" cy="15" r="3.1" fill="#0e1d33"/><path d="M20.5 .8l3.3 4h-2.2v3.4h-2.2V4.8h-2.2z"/></symbol>
+  <symbol id="i-cheese" viewBox="0 0 24 24"><path d="M3 15h18l-1.4 6.5H4.4zM1.5 12.8L6 9l1.5 1.7-3.4 3.3zM22.5 12.8L18 9l-1.5 1.7 3.4 3.3z"/><path d="M10.6 11h2.8v4h-2.8zM7.5 5h9v6h-9zM8 5l.6-3 2.2 3zM16 5l-.6-3-2.2 3z"/><circle cx="12" cy="8" r="1.5" fill="#0b1626"/></symbol>
+  <symbol id="p-cat" viewBox="0 0 100 100"><path d="M21 44L25 11l20 18z" fill="#ff8a15" stroke="#3a1c04" stroke-width="3" stroke-linejoin="round"/><path d="M79 44L75 11 55 29z" fill="#ff8a15" stroke="#3a1c04" stroke-width="3" stroke-linejoin="round"/><path d="M27 33l2-14 9 10zM73 33l-2-14-9 10z" fill="#ff9aa8"/><ellipse cx="50" cy="55" rx="31" ry="27" fill="#ff8a15" stroke="#3a1c04" stroke-width="3"/><path d="M50 29v10M41.5 31l2.4 7.5M58.5 31l-2.4 7.5" stroke="#c4560a" stroke-width="3.4" stroke-linecap="round"/><path d="M19 58h9M72 58h9" stroke="#c4560a" stroke-width="3" stroke-linecap="round"/><ellipse cx="50" cy="68" rx="15.5" ry="10.5" fill="#fff1dc"/><ellipse cx="37.5" cy="53" rx="6" ry="7" fill="#ffc23a" stroke="#3a1c04" stroke-width="1.8"/><ellipse cx="62.5" cy="53" rx="6" ry="7" fill="#ffc23a" stroke="#3a1c04" stroke-width="1.8"/><ellipse cx="37.5" cy="54" rx="2.2" ry="5" fill="#15161a"/><ellipse cx="62.5" cy="54" rx="2.2" ry="5" fill="#15161a"/><circle cx="39.3" cy="50.4" r="1.6" fill="#fff"/><circle cx="64.3" cy="50.4" r="1.6" fill="#fff"/><path d="M46.2 63.5h7.6L50 67.3z" fill="#ff7a8a"/><path d="M50 67q-3.2 4.4-7.6 2.2M50 67q3.2 4.4 7.6 2.2" fill="none" stroke="#3a1c04" stroke-width="1.8" stroke-linecap="round"/><rect x="11.5" y="47" width="12" height="17" rx="4.5" fill="#1d2b45" stroke="#00e5ff" stroke-width="2.4"/><rect x="76.5" y="47" width="12" height="17" rx="4.5" fill="#1d2b45" stroke="#00e5ff" stroke-width="2.4"/></symbol>
+  <symbol id="p-res" viewBox="0 0 100 100"><path d="M18 100c0-20 14-31 32-31s32 11 32 31z" fill="#3c6fb0" stroke="#10203a" stroke-width="3"/><circle cx="50" cy="45" r="21" fill="#f2c7a4" stroke="#3a2416" stroke-width="3"/><path d="M28.5 42c0-15 9.5-21 21.5-21s21.5 6 21.5 21c-6-7-12-9-21.5-9S34.5 35 28.5 42z" fill="#6b4426" stroke="#3a2416" stroke-width="2.5"/><circle cx="42" cy="47" r="2.4" fill="#2a1a10"/><circle cx="58" cy="47" r="2.4" fill="#2a1a10"/><path d="M43 56q7 5 14 0" fill="none" stroke="#3a2416" stroke-width="2.4" stroke-linecap="round"/><path d="M26 46a24 24 0 0 1 48 0" fill="none" stroke="#1d2b45" stroke-width="4.5"/><rect x="21" y="40" width="9" height="14" rx="3.5" fill="#1d2b45" stroke="#00e5ff" stroke-width="2"/><rect x="70" y="40" width="9" height="14" rx="3.5" fill="#1d2b45" stroke="#00e5ff" stroke-width="2"/><path d="M75 53c1 9-5 11-12 10" fill="none" stroke="#1d2b45" stroke-width="2.6"/><circle cx="62" cy="63" r="2.8" fill="#00e5ff"/></symbol>
+</svg>
+  <canvas id="gl"></canvas>
+  <div id="pops"></div>
+
+  <div id="hud" class="hidden">
+    <div id="top">
+      <div class="bar1">
+        <div id="sigbox"><svg class="ic"><use href="#i-sig"/></svg><div id="signal" class="meter"><span class="lab">SIGNAL 0%</span><div class="track"><div class="fill"></div></div></div><span class="homes">0/28 HOMES</span></div>
+        <div id="phase" class="pill day"><svg class="ic sun"><use href="#i-sun"/></svg><svg class="ic moon"><use href="#i-moon"/></svg><span class="t">DAY 1 · 0:00</span></div>
+        <button id="b-cam" class="ico fold" aria-label="Camera height"><svg><use href="#i-cam"/></svg></button>
+        <button id="b-lock" class="ico fold" aria-label="Lock camera"><svg><use href="#i-lock"/></svg></button>
+        <button id="b-hud" class="ico fold" aria-label="Show or hide HUD"><svg><use href="#i-eye"/></svg></button>
+        <button id="b-more" class="ico" aria-label="Camera, HUD and sound buttons"><svg><use href="#i-sliders"/></svg></button>
+        <button id="b-pause" class="ico" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+        <button id="b-mute" class="ico fold" aria-label="Mute"><svg><use href="#i-sound"/></svg></button>
+      </div>
+      <div class="row bar2">
+        <div id="hp" class="meter hpm"><svg class="ic"><use href="#i-heart"/></svg><span class="lab">HP 100</span><div class="track"><div class="fill"></div></div></div>
+        <div class="cnt scrap" id="c-scrap" title="Scrap"><svg class="ic"><use href="#i-scrap"/></svg><span class="l">SCRAP:</span><b>0</b></div>
+        <div class="cnt nip" id="c-catnip" title="Catnip"><svg class="ic"><use href="#i-nip"/></svg><span class="l">CATNIP:</span><b>0</b></div>
+        <div class="cnt kill" id="c-kills" title="Kills"><svg class="ic"><use href="#i-kill"/></svg><span class="l">KILLS:</span><b>0</b></div>
+        <div class="cnt up" id="c-up" title="Next upgrade"><svg class="ic"><use href="#i-up"/></svg><b>0%</b></div>
+      </div>
+    </div>
+    <div id="dialogue" class="hidden"><div class="ava"><svg class="mesh"><use href="#i-mast"/></svg><svg class="person"><use href="#p-res"/></svg><svg class="peer"><use href="#p-mouse"/></svg><svg class="purr"><use href="#p-purr"/></svg><svg class="kid"><use href="#p-kid"/></svg><svg class="royal"><use href="#p-royal"/></svg><svg class="cat"><use href="#p-tom"/></svg><svg class="net"><use href="#p-net"/></svg><svg class="bulb"><use href="#i-bulb"/></svg></div><div class="body"><div class="hd"><div class="who"></div></div><div class="txt"></div></div></div>
+    <div id="bossbar" class="hidden"></div>
+    <div id="radarbox"><canvas id="radar" width="220" height="220"></canvas></div>
+    <div id="toasts"></div>
+    <div id="belt"></div>
+    <div id="controls">
+      <button id="b-ctx" class="round ctx"><i class="cubes"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i><svg class="gl"><use href="#i-hammer"/></svg><span class="t">BUILD</span><svg class="mat" viewBox="-22 -22 44 44"></svg></button>
+      <button id="b-zoom" class="round mid"><svg class="gl"><use href="#i-bolt"/></svg><span>ZOOMIES</span><svg class="ring" viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="17"/><circle class="prog" cx="20" cy="20" r="17"/><path class="tk" d="M35 20h4M12.5 33l-2 3.5M12.5 7l-2-3.5"/></svg></button>
+      <button id="b-bomb" class="round bomb"><svg class="gl"><use href="#i-dyn"/></svg><span class="t">THROW</span><small>BOMB</small></button>
+      <button id="b-pounce" class="round big"><svg class="gl"><use href="#i-paw"/></svg><span>POUNCE</span><svg class="ring" viewBox="0 0 40 40"><circle class="track" cx="20" cy="20" r="17"/><circle class="prog" cx="20" cy="20" r="17"/></svg></button>
+    </div>
+    <div id="keys-hint"></div>
+  </div>
+  <div id="flash"></div>
+  <div id="dip"></div>
+  <div id="cine" class="hidden"><i></i><i></i><b>TO BE CONTINUED…</b></div>
+
+  <div id="title" class="modal">
+    <div class="card title-card">
+      <div class="logo"><svg class="portrait"><use href="#p-cat"/></svg><div><div class="kicker">MESH OS · CHEDDARFORD</div><h1>PURR<span>-TO-</span>PEER</h1></div></div>
+      <details class="about"><summary><span class="sub">Somewhere in a different universe…<br>Welcome to Cheddarford…</span><b>ABOUT</b></summary><p>Purr-to-Peer is an action adventure game based on a legend from another universe. You start by controlling Purr, an orange cyborg cat with a fire attitude and an AI partner called Mesh that can control whatever Purr lets it control, drives his van and works alongside him to protect their torn-apart world from cyborgs, genetically engineered rats and those who unleashed hell.</p></details>
+      <div class="diff"><span class="dl">DIFFICULTY</span><div class="dopts"><button data-d="rookie">ROOKIE</button><button data-d="normal" class="on">NORMAL</button><button data-d="hard">HARD</button></div><p class="dd">The game as designed.</p></div>
+      <div class="btns">
+        <button id="t-full" class="primary">START · FULL RUN <small>~33 min</small></button>
+        <button id="t-quick" class="cyan">QUICK RUN <small>~18 min</small></button>
+      </div>
+      <div class="how">
+        <div><svg class="ic sun"><use href="#i-sun"/></svg><span><b>Daytime:</b> install nodes on the houses and repair them (stand in the ring), eat catnip, fish and cheese.</span></div>
+        <div><svg class="ic moon"><use href="#i-moon"/></svg><span><b>Night:</b> defend the nodes and porches from the Gnawers and wreck their nests and relays. Weapons fire on their own.</span></div>
+        <div><svg class="ic sig"><use href="#i-sig"/></svg><span><b>Signal:</b> a working node puts its house on the mesh. At 80%+ its sound keeps rats away and the home leaves Fish &amp; Cheese.</span></div>
+        <div class="keys desk">Desktop: WASD · SPACE pounce · E zoomies on/off · F context · 1-5 items · Q throw/plant · C camera · TAB aim · ` dev</div>
+        <div class="keys touch">Mobile: drag anywhere to move · buttons on the right</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="banner" class="modal hidden">
+    <div class="banner-card">
+      <div class="bhead"><i></i><h2>CHOOSE UPGRADE</h2><i></i></div>
+      <div class="bsub">SELECT ONE TO CONTINUE</div>
+      <div id="choices"></div>
+      <div class="hint">Tap a card, or press 1 / 2 / 3</div>
+    </div>
+  </div>
+
+  <div id="pause" class="modal hidden">
+    <div class="card pause-card">
+      <div class="tabs">
+        <button data-tab="hud" class="on"><svg class="ic"><use href="#i-sliders"/></svg><span>HUD SETTINGS</span></button><button data-tab="armory"><svg class="ic"><use href="#i-gun"/></svg><span>ARMORY</span></button><button data-tab="attack"><svg class="ic"><use href="#i-target"/></svg><span>ATTACK</span></button><button data-tab="map"><svg class="ic"><use href="#i-map"/></svg><span>HOOD &amp; SEWER MAP</span></button><button data-tab="keys"><svg class="ic"><use href="#i-keys"/></svg><span>KEYS</span></button>
+      </div>
+      <div id="tab-body"></div>
+      <div class="btns"><button id="p-resume" class="cyan">RESUME</button><button id="p-restart">RESTART</button></div>
+    </div>
+  </div>
+
+  <div id="rank" class="modal hidden">
+    <div class="card rank-card">
+      <div class="kicker" id="r-kicker">MESH OS REPORT</div>
+      <div class="ribbon"><span id="r-title"></span></div>
+      <div class="rank-main">
+        <div class="medal"><small>RANK</small><b id="r-letter">S</b></div>
+        <svg class="portrait"><use href="#p-cat"/></svg>
+        <div id="r-stats"></div>
+      </div>
+      <p id="r-reason"></p>
+      <div class="btns">
+        <button id="r-retry" class="primary hidden">RETRY FINALE</button>
+        <button id="r-again" class="cyan">PLAY AGAIN</button>
+        <button id="r-endless" class="gold">ENDLESS NIGHT</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dev" class="hidden">
+    <div class="dev-title">DEV MENU <small>(` to close)</small></div>
+    <div id="dev-fps" class="dev-fps"></div>
+    <button data-dev="skip">Skip phase</button><button data-dev="warp">Warp surface/sewer</button>
+    <button data-dev="scrap">Fill material</button><button data-dev="kills">+50 kills</button><button data-dev="catnip">+10 catnip</button>
+    <button data-dev="upgrade">Force upgrade</button><button data-dev="god">God mode</button><button data-dev="finale">Start finale</button>
+    <button data-dev="nest">Nests to 20%</button><button data-dev="clear">Kill all rats</button><button data-dev="heal">Full heal</button>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
