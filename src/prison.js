@@ -1,10 +1,15 @@
 // (v45) The Royals' prison. Four of the barred dead ends at the corners of the sewers are cells: Cheddarford's house
 // cats in two, field mice in one, Peer and the other good rats (v51) in the fourth. Purr sees them through the bars on
 // his trips below, and they speak to him. When every Royal is dead they are freed: ending.js. A new run puts everyone back.
+// (v68) The good rats are held at the wall of theirs until Purr has been there (cell.js, the scene in meet.js); from then on Ping and Toast sit
+// there hurt, Buffer and Firewall stand by them, and Peer is at the bars.
 import { Mesh, BufferGeometry, Matrix4, Quaternion, Euler, Vector3 } from 'three';
 import { SEWER_GATES } from './world.js';
-import { gateGeometry, SHARED, catPack, prisonersFirst, makePeer, peerReady, mouseMeshes, mouseMaterial, mouseEyeMaterial, glowMat } from './models.js';
-import { GRAT } from './story.js';
+import { gateGeometry, SHARED, catPack, prisonersFirst, mouseMeshes, mouseMaterial, mouseEyeMaterial, glowMat } from './models.js';
+import { makeRat, poseRat } from './pack.js';
+import { Racks, WALL } from './cell.js';
+import { coatLayers } from './rig.js';
+import { GRAT, TRIO } from './story.js';
 import { GB } from './geo.js';
 import { hdr } from './gfx.js';
 import { Inst } from './render.js';
@@ -19,10 +24,6 @@ const CELLS = [
   ['NE-E', 10, [[86.4, 0], [86.4, -18]]],
 ];
 const MOUSE_TINT = [0xffffff, 0xe6dccf, 0xc9bdb0, 0xfff1df, 0xb3a596, 0xdcdce4, 0xf2e6d4, 0xa8998a, 0xece8e2, 0xd2c4b2];
-// (v51) the good rats sharing Peer's cell: built and walking upright like him, in pet-rat coats (white, fawn,
-// cinnamon, chocolate; each a multiplier of Peer's brown fur) and sizes, no headsets (v62: and a body each: thin, fat, fit, ordinary)
-const RAT_COAT = [[3.7, 5.3, 7.5], [2.3, 1.85, 1.05], [1.55, 0.95, 0.55], [0.02, 0.022, 0.028]];
-const RAT_SIZE = [1.13, 1, 1.05, 1.02];
 const _mm = new Matrix4(), _mr = new Matrix4(), _mq = new Quaternion(), _me = new Euler(0, 0, 0, 'YXZ'), _mp = new Vector3(), _ms = new Vector3();
 const W4 = [0, 0, 0, 0], H4 = [0, 0, 0, 0];
 
@@ -45,15 +46,16 @@ export class Prison {
     this.cats = []; this.mice = [];
     for (const c of this.cells) {
       if (Array.isArray(c.who)) { c.pack = catPack(c.who, par); c.who.forEach((k, i) => this.cats.push({ cell: c, i })); }
-      else if (c.who === 'peer') { this.peer = { cell: c, m: makePeer() }; this.peer.m.root.scale.setScalar(1.12); par.add(this.peer.m.root); }
+      else if (c.who === 'peer') { this.peer = { cell: c, m: makeRat(0, G.R.small) }; par.add(this.peer.m.root); }
       else for (let i = 0; i < c.who; i++) this.mice.push({ cell: c, tint: MOUSE_TINT[i % 10] });
     }
     const none = new BufferGeometry();
     this.mouseBody = new Inst(none, mouseMaterial(), 10, par, { shadow: true, colors: true });
     this.mouseEyes = new Inst(none, mouseEyeMaterial(), 10, par);
     mouseMeshes(this.mouseBody, this.mouseEyes);
-    // (v51) the good rats: Peer's body in their own coats (sculpted with his on Purr's first trip below)
-    this.rats = RAT_COAT.map((coat, i) => { const m = makePeer({ coat, i }); m.root.scale.setScalar(RAT_SIZE[i]); par.add(m.root); return { cell: this.peer.cell, m, i }; });
+    // the good rats: Ping, Buffer, Firewall and Toast (pack.js); hurt: the leg he spares; two and two belong together, the one next to the other's shoulder
+    this.rats = [1, 2, 3, 4].map((k, i) => { const m = makeRat(k, G.R.small); par.add(m.root); return { cell: this.peer.cell, m, i, hurt: [-1, 0, 0, 1][i] }; });
+    this.all = [this.peer, ...this.rats]; const [ping, buf, fire, toast] = this.rats; this.pairs = [[ping, buf, 1], [toast, fire, -1]]; this.racks = new Racks(this);
     this.reset();
   }
 
@@ -61,15 +63,19 @@ export class Prison {
   reset() {
     this.met = this.catSeen = false;
     for (const c of this.cells) c.bars.position.y = 0;
-    const spot = (a, c) => { const [x, z] = this.at(c, rand(a.m ? 2 : 1, 5.4), rand(-2.2, 2.2)); a.x = x; a.z = z; a.tx = x; a.tz = z; a.wait = rand(0, 3); a.yaw = rand(-3, 3); a.gone = a.stay = false; a.path = null; };
+    const spot = (a, c) => { const [x, z] = this.at(c, rand(1, 5.4), rand(-2.2, 2.2)); a.x = x; a.z = z; a.tx = x; a.tz = z; a.wait = rand(0, 3); a.yaw = rand(-3, 3); a.gone = a.stay = false; a.path = null; };
     for (const a of this.cats) { spot(a, a.cell); Object.assign(a, { ph: 0, amp: 0, sit: 0, lie: 0, mode: 'stand', hy: 0, hp: 0, hyT: 0, hpT: 0, look: rand(0, 3), tail: 0.5, tph: rand(0, 6) }); }
     for (const a of this.mice) { spot(a, a.cell); a.rear = 0; a.up = 0; }
-    for (const a of this.rats) { spot(a, a.cell); this.stand(a); }
-    const p = this.peer, [x, z] = this.at(p.cell, 1.15, 0);
-    Object.assign(p, { x, z, yaw: Math.atan2(-p.cell.ix, -p.cell.iz), path: null }); this.stand(p);
+    for (const a of this.all) { this.stand(a); a.gone = false; } this.racks.reset();
   }
-  // Peer or a good rat as he is in his cell: empty hands, on the floor of the sewers
-  stand(a) { Object.assign(a, { ph: 0, mv: 0, wave: 0, talk: 0, free: false, stay: false, armed: 0, gun: 0, y: 0, pace: 0, face: null }); this.G.R.sewer.add(a.m.root); }
+  // Peer or a good rat as he is below: empty hands, on the floor of the sewers
+  stand(a) { Object.assign(a, { ph: 0, mv: 0, wave: 0, talk: 0, free: false, stay: false, armed: 0, gun: 0, y: 0, pace: 0, face: null, path: null, wait: 0, held: 0, heldT: 0, sit: 0, sitT: 0, jerk: 0, side: 1, bend: 0, bendT: 0, on: null, helps: null, help: null, lean: 0, look: 0, st: 0.06 }); this.G.R.sewer.add(a.m.root); }
+  // (v68) Out of the locks: Peer comes to the bars, Buffer and Firewall go to the two on the floor. now: they are there already
+  release(now) {
+    const c = this.peer.cell, [ping, buf, fire, toast] = this.rats, go = (a, x, z, pace, face) => { a.free = true; a.stay = true; a.face = face; a.pace = pace; if (now) Object.assign(a, { x, z, path: null }); else { a.path = [[x, z]]; [a.tx, a.tz] = a.path[0]; } };
+    this.racks.free(now); if (now) for (const a of this.all) { a.held = 0; a.sit = a.sitT; }
+    go(this.peer, ...this.at(c, 1.45, -0.4), 1.7, null); go(buf, ping.x - 0.52, WALL + 0.62, 0.7, ping); go(fire, toast.x + 0.55, WALL + 0.62, 0.7, toast);
+  }
 
   // walk a towards (tx, tz) at speed v; true on arrival
   step(a, v, dt) {
@@ -80,22 +86,21 @@ export class Prison {
     a.yaw += angDiff(a.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7);
     return false;
   }
-  // in a cell: wander, stop, wander; once free: follow the way out, then leave
+  // a mouse in its cell: wander, stop, wander; once free: follow the way out, then leave
   roam(a, v, dt, near, rest) {
     if (a.gone) return false;
     if (a.path) {
       if (a.wait > 0) { a.wait -= dt; return false; }
-      if (this.step(a, a.pace || v * 2, dt)) { a.path.shift(); if (!a.path.length) { if (a.stay) { a.path = null; a.free = true; } else a.gone = true; return false; } [a.tx, a.tz] = a.path[0]; }
+      if (this.step(a, v * 2, dt)) { a.path.shift(); if (!a.path.length) { a.gone = true; return false; } [a.tx, a.tz] = a.path[0]; }
       return true;
     }
-    if (a.free) return false; // (v51) a good rat out with Peer stays by him
     if (a.wait > 0) { a.wait -= dt; return false; }
-    if (this.step(a, v, dt)) { a.wait = rand(rest[0], rest[1]); [a.tx, a.tz] = this.at(a.cell, rand(a.m ? 2 : 0.8, near), rand(-2.3, 2.3)); } // (v62: the good rats behind Peer, never through where he stands)
+    if (this.step(a, v, dt)) { a.wait = rand(rest[0], rest[1]); [a.tx, a.tz] = this.at(a.cell, rand(0.8, near), rand(-2.3, 2.3)); }
     return true;
   }
 
   update(dt) {
-    const G = this.G, p = G.purr, t = G.time, sewer = G.st.layer === 'sewer';
+    const G = this.G, p = G.purr, sewer = G.st.layer === 'sewer';
     if (G.mode === 'title' || !sewer) return;
     if (!this.first) { this.first = true; prisonersFirst(); } // sculpt them next, now that Purr is down here
     // the first time he comes by: a cat speaks to him, and Peer (v51, 21 Dec: conversations hold the fight, add-on 3)
@@ -121,15 +126,48 @@ export class Prison {
     B.end(); E.end();
     this.folk(dt);
   }
-  // Peer and the good rats: they walk about the cell on two legs like him (and stand facing Purr once out with him)
+  // Peer and the good rats: at the wall in their locks, on their way, leaning on a friend, or where they stand (looking at Purr, or at who speaks)
   folk(dt) {
-    const G = this.G, p = G.purr, t = G.time, pr = peerReady(), gr = G.ui.cur && G.ui.cur.who === GRAT().n;
-    for (const a of [this.peer, ...this.rats]) a.m.root.visible = pr && !a.gone;
-    this.rats.forEach((a, i) => { const mv = this.roam(a, 0.55, dt, 4.6, [1.5, 5]); a.sp = a.path ? 1.4 : 0.7; this.anim(a, dt, t, p, mv, gr && i === 0); });
-    // no walking through each other (or Peer)
-    const all = [this.peer, ...this.rats];
-    for (const a of all) for (const b of all) { if (a === b) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 0.001 && d < 0.5) { const k = ((0.5 - d) / d) * 0.5; if (a !== this.peer) { a.x -= dx * k; a.z -= dz * k; } } }
-    this.anim(this.peer, dt, t, p);
+    const G = this.G, t = G.time, lay = [4, 7, 10][G.R.small ? 0 : G.R.cinematic ? 2 : G.R.q], R = this.racks, below = G.st.layer === 'sewer';
+    if (this.met && R.on && !G.meet.on) this.release(); // (its scene was skipped or left out)
+    if (below) R.update(dt);
+    for (const a of this.all) { const m = a.m; m.root.visible = !!m.ready && !a.gone; if (!a.on) this.move(a, dt); }
+    for (const a of this.all) if (a.on) this.move(a, dt);
+    for (const a of this.all) if (!a.gone) { poseRat(a.m, this.how(a, dt, t), t); a.m.root.position.set(a.x, a.y, a.z); a.m.root.rotation.y = a.yaw; if (a.m.ready) coatLayers(a.m, lay, G.R.camera.position.distanceTo(a.m.root.position)); }
+  }
+  move(a, dt) {
+    let mv = 0; const p = a.face || this.G.purr, b = a.on, to = (x, z, v) => { a.yaw += angDiff(a.yaw, Math.atan2(x - a.x, z - a.z)) * Math.min(1, dt * v); };
+    a.held = damp(a.held, a.heldT, 9, dt); a.sit = damp(a.sit, a.sitT, 5, dt); a.bend = damp(a.bend, a.bendT, 6, dt); a.jerk = damp(a.jerk, 0, 5, dt);
+    if (b) { // right beside his friend, step by step with him; a.lean: how far he has come there
+      if (b.gone) { a.gone = true; return; }
+      const s = a.at, D = this.near(a, b), k = a.lean = Math.min(1, a.lean + dt / 0.9), q = k * k * (3 - 2 * k), x = b.x + Math.cos(b.yaw) * s * D, z = b.z - Math.sin(b.yaw) * s * D;
+      a.x = a.lx + (x - a.lx) * q; a.z = a.lz + (z - a.lz) * q;
+      a.yaw += angDiff(a.yaw, b.yaw) * Math.min(1, dt * 12); a.y = b.y; a.mv = b.mv; a.ph = b.ph; a.st = b.st; return;
+    }
+    const x0 = a.x, z0 = a.z;
+    if (a.path) {
+      if (a.wait > 0) a.wait -= dt;
+      else if (this.step(a, a.pace || 0.8, dt)) { a.path.shift(); if (a.path.length) { [a.tx, a.tz] = a.path[0]; mv = 1; } else { a.path = null; if (a.stay) a.free = true; else if (a !== this.peer) a.gone = true; } }
+      else mv = 1;
+    }
+    if (!mv && a.free && !a.sitT && a.held < 0.1) to(p.x, p.z, 4);
+    // his steps are as long as he is fast, and as many as the way needs: his feet don't slide
+    const d = mv ? Math.hypot(a.x - x0, a.z - z0) : 0, v = dt > 0 ? d / dt : 0; a.mv = damp(a.mv, mv, 9, dt); if (mv) a.st = damp(a.st, 0.05 + 0.034 * Math.min(1, v / 0.7) + 0.034 * clamp((v - 1) / 2, 0, 1), 12, dt); a.ph += (Math.min(d, dt * 2.6) * 1.57) / (a.st * a.m.b.sz) + dt * 3 * a.mv * (1 - mv);
+  }
+  // how far apart two of them stand who hold on to each other
+  near(a, b) { const w = (q) => q.m.b.sx * q.m.b.sz; return w(a) + w(b) + 0.035; }
+  // what poseRat has to know about him
+  how(a, dt, t) {
+    const G = this.G, c = G.ui.cur, p = a.face || G.purr, m = a.m, S = m.b.sz, still = a.mv < 0.3, near = dist2(p.x, p.z, a.x, a.z) < 81, said = c && G.ui.shown < c.text.length && (a === this.peer ? c.who === 'PEER' || c.who === TRIO.n : a.i === 2 ? c.who === GRAT().n : a.i === 3 && c.who === TRIO.n);
+    a.talk = damp(a.talk, said ? 1 : 0, 5, dt); a.armed = damp(a.armed, a.gun ? 1 : 0, 6, dt);
+    a.wave = damp(a.wave, near && still && !a.face && !a.hurt && a.free && !a.gun && !a.helps && a.talk < 0.3 && !G.R.cinematic && Math.sin(t * 0.5 + 1 + (a.i ?? 0) * 1.9) > 0.6 ? 1 : 0, 4, dt);
+    const e = clamp(angDiff(a.yaw, Math.atan2(p.x - a.x, p.z - a.z)), -0.9, 0.9), L = near && a.held < 0.5 && a.sit < 0.5 ? e : a.sit > 0.5 ? e * 0.4 : a === this.peer ? e * 0.8 : Math.sin(t * 0.4 + S * 9) * 0.25; a.look = damp(a.look, a.on ? (a.at > 0 ? Math.max(-0.1, L) : Math.min(0.1, L)) : still || a.free ? L : 0, 5, dt); // (his nose not in his friend's face)
+    const hug = a.helps && a.helps.on === a, o = { mv: a.mv, ph: a.ph, st: a.st, talk: a.talk, wave: a.wave, look: a.look, gun: hug ? 0 : a.armed, held: a.held, sit: a.sit, hurt: a.hurt, bend: a.bend, jerk: a.jerk, side: a.side };
+    if (a.on) { // his arm over his friend's shoulders, his weight on him
+      const b = a.on, s = a.at, k = a.lean, D = this.near(a, b); o.lean = s * 0.15 * k; o.arm = { i: s > 0 ? 1 : 0, x: (-s * (D + 0.05)) / S, y: ((0.448 + b.m.b.up) * b.m.b.sz + b.y - a.y) / S - 0.05 * b.bend, z: -0.05, k };
+    } else if (hug) { const b = a.helps, s = b.at, D = this.near(b, a); o.lean = -s * 0.03; o.hug = { i: s > 0 ? 0 : 1, x: (s * (D + 0.02)) / S, y: 0.3, z: -0.085, k: b.lean }; }
+    if (a.help) { const b = a.help, dx = b.x - a.x, dz = b.z - a.z, si = Math.sin(a.yaw), co = Math.cos(a.yaw); o.help = { x: (dx * co - dz * si) / S, y: b.hy ?? 0.27, z: (dx * si + dz * co) / S - 0.05, k: b.hk ?? Math.min(1, a.bend * 2) }; }
+    return o;
   }
 
   // The cats: walk somewhere in the cell, then stand, sit or lie down a while, looking about (at Purr when he is near);
@@ -169,42 +207,5 @@ export class Prison {
       [a.tx, a.tz] = this.at(a.cell, rand(0.9, 5.6), rand(-2.3, 2.3));
       if (this.cats.every((b) => b === a || b.cell !== a.cell || (dist2(b.x, b.z, a.tx, a.tz) > 0.5 && dist2(b.tx, b.tz, a.tx, a.tz) > 0.5))) return;
     }
-  }
-
-  anim(P, dt, t, p, ratMv, ratTalk) {
-    const m = P.m, cur = this.G.ui.cur, peer = P === this.peer, g = P.armed = damp(P.armed, P.gun ? 1 : 0, 6, dt);
-    let mv = !!ratMv;
-    if (peer && P.path && P.path.length) { [P.tx, P.tz] = P.path[0]; if (this.step(P, P.pace || 0.8, dt)) P.path.shift(); else mv = true; }
-    if (P.face) p = P.face; // (who he talks to, ending.js; else Purr)
-    if (!mv && (P.face || P.free)) P.yaw += angDiff(P.yaw, Math.atan2(p.x - P.x, p.z - P.z)) * Math.min(1, dt * 4);
-    P.mv = damp(P.mv, mv ? 1 : 0, 7, dt); P.ph += dt * (P.pace ? P.pace * 9 : 8.5) * P.mv * (P.sp || 1);
-    const k = P.mv, ph = P.ph, near = dist2(p.x, p.z, P.x, P.z) < 81, talk = damp(P.talk || 0, (peer ? cur && cur.who === 'PEER' : ratTalk) ? 1 : 0, 5, dt);
-    P.talk = talk;
-    m.root.position.set(P.x, P.y, P.z); m.root.rotation.y = P.yaw;
-    // the walk: the thighs swing, each knee bends as its foot comes through, the body bobs and turns with the stride
-    m.legs.forEach((l, i) => { const f = ph + i * Math.PI; l.thigh.rotation.x = -Math.sin(f) * 0.5 * k; l.shin.rotation.x = (Math.max(0, Math.cos(f)) * 0.85 + 0.06) * k; });
-    m.rig.position.y = 0.19 + (Math.abs(Math.cos(ph)) * 0.012 - 0.006) * k;
-    m.torso.rotation.y = Math.sin(ph) * 0.08 * k;
-    m.torso.scale.y = 1 + Math.sin(t * 2.3) * 0.01 * (1 - k);
-    // his own arm swings as he walks and talks with him; the cyborg arm swings too, and waves at Purr now and then
-    // (a good rat waves now and then too, at its own moments)
-    P.wave = damp(P.wave, near && !mv && talk < 0.5 && Math.sin(t * 0.5 + 1 + (P.i ?? 0) * 1.9) > (peer ? 0.55 : 0.8) ? 1 : 0, 4, dt);
-    const [L, R] = m.arms, w = P.wave;
-    L.up.rotation.x = -Math.sin(ph) * 0.42 * k + talk * (-0.35 + Math.sin(t * 2.3) * 0.12);
-    L.up.rotation.z = 0.06 + m.wide + talk * 0.12; L.fore.rotation.z = -m.wide * 0.5;
-    L.fore.rotation.x = -0.22 - 0.25 * k - talk * (0.85 + Math.sin(t * 3.1) * 0.25);
-    R.up.rotation.x = Math.sin(ph) * 0.36 * k - 0.25 * w;
-    R.up.rotation.z = -0.06 - m.wide * (1 - w) - 1.25 * w;
-    R.fore.rotation.x = (-0.2 - 0.2 * k) * (1 - w);
-    R.fore.rotation.z = m.wide * 0.5 * (1 - w) + w * (-1.7 + Math.sin(t * 8) * 0.28);
-    if (g > 0.01) { // (v60) a gun held in both hands before him
-      const to = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * g; o.rotation.z += (z - o.rotation.z) * g; }, b = Math.sin(ph * 2) * 0.05 * k;
-      to(R.up, 0.18 + b, -0.1); to(R.fore, -1.5 - b, 0.12); to(L.up, -0.42 + b, -0.3); to(L.fore, -1.15 - b, -0.55);
-    }
-    // he looks at Purr when he is close, and nods as he talks
-    const look = near ? clamp(angDiff(P.yaw, Math.atan2(p.x - P.x, p.z - P.z)), -0.9, 0.9) : Math.sin(t * 0.4) * 0.3;
-    m.head.rotation.y = damp(m.head.rotation.y, look, 5, dt);
-    m.head.rotation.x = Math.sin(t * 1.1) * 0.04 + talk * Math.sin(t * 5.2) * 0.05;
-    m.tail.rotation.y = Math.sin(t * 1.3) * 0.3 + Math.sin(ph) * 0.15 * k; m.tail.rotation.x = Math.sin(t * 0.9) * 0.04;
   }
 }

@@ -7,9 +7,9 @@
 import { Group, Mesh, BoxGeometry } from 'three';
 import { GATE, PAL, TOUCH } from './config.js';
 import { gateBarsGeometry, gateFrameGB, gateLampGeometry, ladderChainGeometry } from './gnawgear.js';
-import { shaftGeometry } from './world.js';
+import { lightShaft } from './world.js';
 import { GB } from './geo.js';
-import { SHARED, glowMat, fxMat } from './models.js';
+import { SHARED, glowMat } from './models.js';
 import { hdr, worldMat } from './gfx.js';
 import { YAW, PITCH } from './render.js';
 import { clamp, dist } from './util.js';
@@ -64,7 +64,7 @@ export class Gates {
     fm.castShadow = true; fm.receiveShadow = true; root.add(fm);
     // a chained ladder (each section has one at most): a chain and padlock over its rails, its light shaft turned red
     this.chain = new Mesh(ladderChainGeometry(), SHARED.lit); this.chain.castShadow = true; this.chain.visible = false;
-    this.redShaft = new Mesh(shaftGeometry(0xff4a3a), fxMat({ vertexColors: true, side: 2 })); this.redShaft.visible = false;
+    this.redShaft = lightShaft('1.0', '0.1', '0.06'); this.redShaft.visible = false;
     root.add(this.chain, this.redShaft);
     this.reset();
   }

@@ -250,20 +250,20 @@ const HARN = [1, -1].map((k) => [[k * 0.067, 0.345, 0.075], [k * 0.034, 0.4, 0.0
 // (v58) The belt that is part of him: a titanium band let into his waist between two raised rims, a groove at each joint of its
 // plates, a lamp for each of the eight weapons (lamps: which vertices are whose; game.js lights them), and at the front
 // the lens that throws the Yarn Field.
-function beltKit(f) {
-  const TI = 0xb7bdc3, m = T.metal, g = new GB(), lift = (d) => BELT.map((q) => [q[0], q[1] + d, q[2]]), mid = bandOn(f, BELT, 0.037, 0.0085, 60);
+// (v68: Peer has one too, pack.js: y0 its height, lc the colour of its lamps)
+export function beltKit(f, y0 = 0.343, lc = 0x1a1410) {
+  const TI = 0xb7bdc3, m = T.metal, g = new GB(), BELT = Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * 2 * PI; return [sin(a) * 0.099, y0, -0.004 + cos(a) * 0.085]; }), lift = (d) => BELT.map((q) => [q[0], q[1] + d, q[2]]), mid = bandOn(f, BELT, 0.037, 0.0085, 60);
   g.add(mid.geo, TI, { m }); for (const s of [-1, 1]) g.add(bandOn(f, lift(s * 0.0185), 0.0055, 0.0115, 60).geo, 0x8b929a, { m });
-  const at = (a, y, out) => onSurface(f, [sin(a) * 0.099, 0.343 + y, -0.004 + cos(a) * 0.085], out), lamps = [];
+  const at = (a, y, out) => onSurface(f, [sin(a) * 0.099, y0 + y, -0.004 + cos(a) * 0.085], out), lamps = [];
   const face = (a, fn) => { const q = at(a, 0, 0.0092), r = at(a, 0, 0.02); fn(q, Math.atan2(r[0] - q[0], r[2] - q[2])); };
   for (const a of [0.7, 1.3, 2.02, 2.82]) for (const s of [-1, 1]) face(a * s, (q, ry) => g.rbox(0.0022, 0.032, 0.003, 0.0008, 0x23272c, { x: q[0], y: q[1], z: q[2], ry, m }));
   face(0, (q, ry) => g.cyl(0.0165, 0.018, 0.008, 0x2b3037, { x: q[0], y: q[1], z: q[2], ry, rx: PI / 2, order: 'YXZ', m }, 20).cyl(0.0105, 0.0105, 0.0095, 0x0c0e11, { x: q[0], y: q[1], z: q[2], ry, rx: PI / 2, order: 'YXZ', m: T.gloss }, 16));
   for (const a of [0.42, -0.42, 0.98, -0.98, 1.62, -1.62, 2.42, -2.42]) face(a, (q, ry) => {
     g.rbox(0.0215, 0.0225, 0.0055, 0.0035, 0x2b3037, { x: q[0], y: q[1], z: q[2], ry, m }); const v = g.vc;
-    g.rbox(0.0155, 0.0165, 0.006, 0.003, 0x1a1410, { x: q[0] + sin(ry) * 0.0016, y: q[1], z: q[2] + cos(ry) * 0.0016, ry, m: 20 }, 2); lamps.push([v, g.vc]);
+    g.rbox(0.0155, 0.0165, 0.006, 0.003, lc, { x: q[0] + sin(ry) * 0.0016, y: q[1], z: q[2] + cos(ry) * 0.0016, ry, m: 20 }, 2); lamps.push([v, g.vc]);
   });
   return { g, pts: mid.pts, lamps };
 }
-const BELT = Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * 2 * PI; return [sin(a) * 0.099, 0.343, -0.004 + cos(a) * 0.085]; });
 export function makePurr(lite) {
   const root = new Group(), rig = new Group(); root.add(rig);
   if (!CACHE) {
@@ -379,7 +379,7 @@ export function posePurr(G, M, dt) {
   // little things: breath, blinking, glances, a paw to wash, ears, recoil
   const br = sin(t * (moving ? 7 : 2.3)), idle = !moving && !air && !rep && !held && !stuck && !flung;
   if (p.aimT !== S.lastShot) { S.lastShot = p.aimT; S.kick = 1; } S.kick = Math.max(0, S.kick - dt * 7); const kick = S.kick * S.kick;
-  const wash = idle && !firing && sin(t * 0.37) > 0.92; S.wash = damp(S.wash, wash ? 1 : 0, 7, dt);
+  const wash = idle && !firing && sin(t * 0.37) > 0.92 && !(G.R.cinematic && G.ui.cur && G.ui.cur.who === 'PURR'); // (v68: not while he speaks in a scene) S.wash = damp(S.wash, wash ? 1 : 0, 7, dt);
   S.blink -= dt; if (S.blink < 0) S.blink = Math.random() < 0.2 ? 0.28 : rand(1.8, 6); S.bl = S.blink < 0.16 ? sin((S.blink / 0.16) * PI) : 0;
   S.lookT -= dt; if (S.lookT < 0) { S.lookT = rand(1.1, 4); S.lk = idle ? rand(-0.9, 0.9) : 0; S.lkp = idle ? rand(-0.18, 0.2) : 0; }
   S.look = damp(S.look, firing ? aim - twist * 0.75 : S.wash > 0.1 ? 0.35 : idle ? S.lk || 0 : clamp(yawR * 0.05, -0.4, 0.4), firing ? 14 : 6, dt); S.lookP = damp(S.lookP, S.wash > 0.1 ? 0.3 : idle ? S.lkp || 0 : 0, 6, dt);

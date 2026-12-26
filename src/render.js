@@ -196,11 +196,11 @@ export class Renderer {
     // (v51) a street lamp shines only with its house's power (p[3]: that house; the sewer's lamps always)
     const on = (p) => (p[3] >= 0 && pw ? pw[p[3]] : 1);
     const near = list.filter((p) => on(p) > 0.02).map((p) => [p, (p[0] - tx) ** 2 + (p[2] - tz) ** 2]).sort((a, b) => a[1] - b[1]);
-    L.forEach((l, i) => {
+    L.forEach((l, i) => { // (v67: about half on snow, which throws it all back: Purr stood in a white glare under a lamp)
       const e = near[i]; if (!e) { l.intensity = 0; return; }
       const d = Math.sqrt(e[1]);
       l.position.set(e[0][0], e[0][1], e[0][2]);
-      l.intensity = (sew ? 62 : 210) * k * on(e[0]) * (1 - clamp((d - 12) / 10, 0, 1));
+      l.intensity = (sew ? 62 : __XMAS__ ? 115 : 210) * k * on(e[0]) * (1 - clamp((d - 12) / 10, 0, 1));
     });
   }
 

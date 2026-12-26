@@ -1,18 +1,18 @@
 // World layout for both layers: collision grids, rat flow-field navigation and the static
 // merged geometry of the Cheddarford suburb and its street-mirror sewers.
-import { Mesh, Group } from 'three';
+import { Mesh, Group, CylinderGeometry, ShaderMaterial, AdditiveBlending, DoubleSide } from 'three';
 import { GB } from './geo.js';
 import { PASTELS, SURF, SEW, ROWS, FACING, COLS, UPPER_Z, LOWER_Z, AVE_HALF, WEST_X, EAST_X, CROSS_HALF, CUL, OUT, VAN, GRATES, RESIDENT_FIRST, RESIDENT_LAST, AVES, DOC, BOMH, ALVA, MAPLE } from './config.js';
 import { mulberry32, hyp } from './util.js';
 import { gateGeometry, glowMat, litMat } from './models.js';
-import { worldMat, waterMat, hdr, fxMat, T } from './gfx.js';
+import { worldMat, waterMat, hdr, T } from './gfx.js';
 
-// A ladder's light shaft from the street grate (additive, brightest at the top). (v51) One mesh per ladder, so a
-// chained ladder can show a red one instead (gates.js).
-export function shaftGeometry(color) {
-  const g = new GB().cyl(0.9, 1.25, 3.2, color, { y: 1.6 }, 16, true).build(), p = g.attributes.position, c = g.attributes.color;
-  for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, p.getY(i) / 3.2)) * 0.55; c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
-  return g;
+// A ladder's light shaft from the street grate, one mesh per ladder (a chained ladder turns its own off and gates.js draws a red one).
+// (v67) Light, not a cup: it is brightest where one looks through its middle, and fades at its sides, at its rim and towards the floor.
+export function lightShaft(r, g, b) {
+  return new Mesh(new CylinderGeometry(0.95, 1.3, 3.3, 28, 1, true).translate(0, 1.65, 0), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+    vertexShader: /* glsl */`varying float vY; varying float vF; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vY = position.y / 3.3; vF = abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz))); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */`varying float vY; varying float vF; void main() { gl_FragColor = vec4(vec3(${r}, ${g}, ${b}) * pow(vF, 2.5) * vY * (1.0 - smoothstep(0.6, 1.0, vY)) * 0.45, 1.0); }` }));
 }
 
 // ------------------------------------------------------------------ grids
@@ -351,7 +351,7 @@ export const SEWER_CANALS = [
 // are a mesh of their own, so they can rise)
 export const SEWER_GATES = [
   { id: 'NW-W', stub: [-95, -37, -86, -31], x: -86.6, z: -34, rot: Math.PI / 2, cell: 1 },
-  { id: 'NW-N', stub: [-83, -48, -77, -39], x: -80, z: -39.6, rot: 0, cell: 1 },
+  { id: 'NW-N', stub: [-83, -43.5, -77, -39], x: -80, z: -39.6, rot: 0, cell: 1 }, // (v68: shallower, the good rats are held at its back wall, cell.js)
   { id: 'NE-E', stub: [88, -37, 95.5, -31], x: 88.6, z: -34, rot: Math.PI / 2, cell: 1 },
   { id: 'NE-N', stub: [79, -48, 85, -39], x: 82, z: -39.6, rot: 0, cell: 1 },
   { id: 'SW-W', stub: [-95, 31, -86, 37], x: -86.6, z: 34, rot: Math.PI / 2 },
@@ -508,7 +508,7 @@ export function buildSewerMeshes(SW) {
     glow.cyl(1.1, 1.1, 0.02, 0x000000, { x: a.x, y: 0.05, z: a.wallZ + Math.sign(a.z - a.wallZ) * 0.02, rx: Math.PI / 2 }, 24);
   }
   // ladders: rails + rungs, a light shaft from the street grate and a bright pool on the floor
-  const beamMesh = new Group(), shaftG = shaftGeometry(0x9ff7d0), shaftM = fxMat({ vertexColors: true, side: 2 });
+  const beamMesh = new Group();
   for (const l of SW.ladders) {
     // (v51) rx, rz: where the rails stand, ry: which way is the tunnel (the chain, gates.js); (v58) the one in the middle
     // tunnel stands against its east wall
@@ -516,7 +516,7 @@ export function buildSewerMeshes(SW) {
     l.rx = e ? 3.78 : l.x; l.rz = e ? l.z : w + out * 0.22; l.ry = e ? -Math.PI / 2 : out > 0 ? 0 : Math.PI;
     for (const s of [-0.3, 0.3]) walls.box(0.07, 3.4, 0.07, 0xc2c8cf, { x: l.rx + (e ? 0 : s), y: 1.6, z: l.rz + (e ? s : 0), m: T.metal });
     for (let r = 0; r < 8; r++) walls.box(e ? 0.05 : 0.6, 0.04, e ? 0.6 : 0.05, 0xc2c8cf, { x: l.rx, y: 0.2 + r * 0.42, z: l.rz });
-    l.shaft = new Mesh(shaftG, shaftM); l.shaft.position.set(l.x, 0, l.z); beamMesh.add(l.shaft);
+    l.shaft = lightShaft('0.42', '0.8', '0.78'); l.shaft.position.set(l.x, 0, l.z); beamMesh.add(l.shaft);
   }
   const arches = new GB(); // (v52) the brick arches with bars at the corners: each opens a small window where it covers Purr
   for (const gt of SW.gates) {

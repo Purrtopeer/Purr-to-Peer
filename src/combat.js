@@ -798,8 +798,8 @@ export class Combat {
     if (this.texts.length > 14) { const o = this.texts.shift(); o.el.remove(); }
   }
 
-  updateFx(dt) {
-    const G = this.G, p = G.purr;
+  // (v68) what flies and glows only (a scene moves it too, meet.js); updateFx has the pools and clouds that hurt as well
+  moveFx(dt) {
     for (const b of this.beams) b.t -= dt;
     keep(this.beams, (b) => b.t > 0);
     for (const b of this.bolts) b.t -= dt;
@@ -821,6 +821,9 @@ export class Combat {
     keep(this.shocks, (s) => s.t < 1.1);
     for (const r of this.rings) r.t -= dt;
     keep(this.rings, (r) => r.t > 0);
+  }
+  updateFx(dt) {
+    const G = this.G, p = G.purr; this.moveFx(dt);
     for (const d of this.decals) {
       d.t -= dt; d.tick -= dt;
       if (d.kind === 'acid' && d.tick <= 0 && p.layer === d.layer && dist2(p.x, p.z, d.x, d.z) < d.r * d.r) { d.tick = 0.5; G.hurtPurr(3, d.x, d.z, 'acid'); }

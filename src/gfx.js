@@ -376,7 +376,7 @@ export function leafTexture(tint = [70, 130, 45], seed = 5, maple) { // maple: l
     const sz = 20 + r() * 18, rot = r() * Math.PI * 2, k = 0.55 + r() * 0.6 + (1 - d / (S * 0.4)) * -0.15;
     g.save(); g.translate(x, y); g.rotate(rot);
     g.fillStyle = `rgb(${Math.min(255, tint[0] * k) | 0},${Math.min(255, tint[1] * k) | 0},${Math.min(255, tint[2] * k) | 0})`;
-    if (maple) { g.beginPath(); for (let j = 0; j < 14; j++) { const q = (j - 6.5) * 0.23 * 1.7, l = j % 2 ? sz * 0.34 : sz * [0.55, 0.85, 1.05, 1.2, 1.05, 0.85, 0.55][j >> 1]; g.lineTo(Math.sin(q) * l, -Math.cos(q) * l); } g.closePath(); g.fill(); g.restore(); continue; }
+    if (!__XMAS__ && maple) { g.beginPath(); for (let j = 0; j < 14; j++) { const q = (j - 6.5) * 0.23 * 1.7, l = j % 2 ? sz * 0.34 : sz * [0.55, 0.85, 1.05, 1.2, 1.05, 0.85, 0.55][j >> 1]; g.lineTo(Math.sin(q) * l, -Math.cos(q) * l); } g.closePath(); g.fill(); g.restore(); continue; }
     g.beginPath(); g.moveTo(0, -sz); g.quadraticCurveTo(sz * 0.62, -sz * 0.2, 0, sz); g.quadraticCurveTo(-sz * 0.62, -sz * 0.2, 0, -sz); g.fill();
     g.strokeStyle = `rgba(0,0,0,${0.18 + r() * 0.1})`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -sz * 0.9); g.lineTo(0, sz * 0.9); g.stroke();
     g.restore();
@@ -392,6 +392,7 @@ float cldN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
   return mix(mix(fract(sin(dot(i, K)) * 43758.5453), fract(sin(dot(i + vec2(1, 0), K)) * 43758.5453), f.x), mix(fract(sin(dot(i + vec2(0, 1), K)) * 43758.5453), fract(sin(dot(i + vec2(1, 1), K)) * 43758.5453), f.x), f.y); }
 float cldF(vec2 p) { vec2 q = p + uCldT * vec2(1.4, 0.5); float c = cldN(q * 0.021) * 0.65 + cldN(q * 0.057 + 7.0) * 0.35; return 1.0 - 0.62 * smoothstep(0.5, 0.68, c) * uCld; }`;
 // (v51: a pattern that allows the spaces, as the build squeezes three.js's chunks; the plain text had stopped matching)
+ShaderChunk.normal_fragment_begin = ShaderChunk.normal_fragment_begin.replace(/normalize\( *vNormal *\)/, 'normalize(vNormal + 1e-6)'); // (v68: never without a direction)
 const LIGHTS_CLD = ShaderChunk.lights_fragment_begin.replace(/getDirectionalLightInfo\( *directionalLight, *directLight *\);/, '$&\ndirectLight.color *= wCloud;');
 // per fragment (large world triangles): needs the world position varying vWP
 export function cloudFrag(sh) {
@@ -599,6 +600,7 @@ if (vTint > -0.5 && uSnowP.w < 0.5) { float up = smoothstep(0.32, 0.78, normaliz
     float ic = smoothstep(0.665, 0.7, wn1(vWP.xz * 0.27) * 0.65 + wn1(vWP.xz * 1.1) * 0.35) * (1.0 - sn) * up * wm;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.56, 0.64) + (smoothstep(0.5, 0.85, wn1(vWP.xz * 6.0) * 0.6 + wn1(vWP.xz * 17.0) * 0.4) * 0.5 + ic * (1.0 - ic) * 2.0) * 0.4, ic * 0.85);
     roughnessFactor = mix(roughnessFactor, 0.13, ic); wPud = ic * 0.9; }
+  if (li == 3) diffuseColor.rgb = mix(vec3(0.62, 0.47, 0.3) * (diffuseColor.r + diffuseColor.g), diffuseColor.rgb, wm);
   sn *= wm; diffuseColor.rgb *= mix(0.62, 1.0, wm); roughnessFactor = mix(0.28, roughnessFactor, wm);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95) * (0.94 + 0.06 * sv) + step(0.992, wh1(floor(vWP.xz * 55.0))) * 0.8, sn);
   roughnessFactor = mix(roughnessFactor, 0.7, sn);
@@ -721,7 +723,7 @@ export function charMat(o = {}) {
 
 // Emissive glow: colour values above 1 feed the bloom pass.
 // Christmas edition: snow on the parts of a mesh that face up (k: how much), for materials outside worldMat.
-export const SNOW_UP = (k, lo = 0.45) => `{ float su = smoothstep(${lo}, 0.95, dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))) * ${k}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95), su); }`;
+export const SNOW_UP = (k, lo = 0.45) => `{ float su = smoothstep(${lo}, 0.95, dot(normal * faceDirection, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))) * ${k}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.88, 0.95), su); }`;
 export const hdr = (hex, k = 1) => new Color(hex).multiplyScalar(k);
 export const glowMat = (o = {}) => new MeshBasicMaterial({ vertexColors: true, ...o });
 export const fxMat = (o = {}) => new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, ...o });
@@ -893,13 +895,13 @@ export function skyEnv(renderer, p) {
 function passMat(fs, uniforms, o = {}) { return new ShaderMaterial({ vertexShader: QUAD_V, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, ...o }); }
 const PRE_F = `uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uTh; varying vec2 vUv;
 void main(){ vec3 c = vec3(0.0); vec2 o = uTexel;
-  c += texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb; c *= 0.25;
+  c += texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb; c *= 0.25; if (!(c.r + c.g + c.b < 1e9)) c = vec3(0.0);
   c = min(c, vec3(2000.0)); float br = max(c.r, max(c.g, c.b)); float soft = clamp(br - uTh + 0.5, 0.0, 1.0); soft = soft * soft * 0.5;
   float k = max(soft, br - uTh) / max(br, 1e-4); gl_FragColor = vec4(min(c * k, vec3(40.0)), 1.0); }`;
 const COPY_F = `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
 void main(){ vec2 o = uTexel; vec3 c = min(texture2D(tSrc, vUv).rgb, vec3(2000.0)) * 4.0;
   c += texture2D(tSrc, vUv + vec2(-o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, -o.y)).rgb; c += texture2D(tSrc, vUv + vec2(-o.x, o.y)).rgb; c += texture2D(tSrc, vUv + vec2(o.x, o.y)).rgb;
-  gl_FragColor = vec4(c / 8.0, 1.0); }`;
+  if (!(c.r + c.g + c.b < 1e9)) c = vec3(0.0); gl_FragColor = vec4(c / 8.0, 1.0); }`; // (a pixel that is no number doesn't spread)
 const UP_F = `uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
 void main(){ vec2 o = uTexel; vec3 c = vec3(0.0);
   c += texture2D(tSrc, vUv + vec2(-o.x * 2.0, 0.0)).rgb; c += texture2D(tSrc, vUv + vec2(o.x * 2.0, 0.0)).rgb; c += texture2D(tSrc, vUv + vec2(0.0, -o.y * 2.0)).rgb; c += texture2D(tSrc, vUv + vec2(0.0, o.y * 2.0)).rgb;

@@ -75,15 +75,15 @@ function limbs(d, j, b) {
 }
 const cone = (d, x, y, z, a, c, ra, rb, k) => sU(d, K(x - a[0], y - a[1], z - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2], ra, rb), k);
 const FING = [-1.5, -0.5, 0.5, 1.5];
-// a hand hanging from the wrist W towards T: palm, four fingers and a thumb; f: how thick
+// a hand hanging from the wrist W towards T: palm to the body (u), four fingers curled in a little, the thumb in front (v68: it bent to the back of the hand); f: how thick
 function hand(d, x, y, z, W, T, f) {
   let vx = T[0] - W[0], vy = T[1] - W[1], vz = T[2] - W[2]; const l = hypot(vx, vy, vz); vx /= l; vy /= l; vz /= l;
   const px = x - W[0], py = y - W[1], pz = z - W[2], a = px * vx + py * vy + pz * vz; // along the hand
   // the palm's plane: across = z x along, out = along x across
   const cx = vy, cy = -vx, cl = hypot(cx, cy), ux = cx / cl, uy = cy / cl, u = px * ux + py * uy, w = px * (-uy * vz) + py * (ux * vz) + pz * (uy * vx - ux * vy);
   let q = E(u * 0.0 + w, a - 0.055 * f, u, 0.058 * f, 0.07 * f, 0.036 * f);
-  for (const i of FING) q = sU(q, K(w - i * 0.027 * f, a - 0.1 * f, u, i * 0.012 * f, 0.085 * f * (1 - abs(i) * 0.08), -0.012 * f, 0.0185 * f, 0.0135 * f), 0.012);
-  q = sU(q, K(w + 0.05 * f, a - 0.045 * f, u, 0.035 * f, 0.055 * f, -0.03 * f, 0.02 * f, 0.014 * f), 0.014);
+  for (const i of FING) q = sU(q, K(w - i * 0.027 * f, a - 0.1 * f, u, i * 0.012 * f, 0.085 * f * (1 - abs(i) * 0.08), 0.02 * f, 0.0185 * f, 0.0135 * f), 0.012);
+  q = sU(q, K(w + 0.046 * f, a - 0.035 * f, u - 0.008 * f, 0.012 * f, 0.062 * f, 0.036 * f, 0.021 * f, 0.0145 * f), 0.014);
   return sU(d, q, 0.03 * f);
 }
 function hindFoot(d, ax, y, z, j) {
@@ -315,8 +315,8 @@ export const FOLK = {
 export function handTips(j, b) {
   const f = b.hand, W = j.WR, T = j.HT; let vx = T[0] - W[0], vy = T[1] - W[1], vz = T[2] - W[2]; const l = hypot(vx, vy, vz); vx /= l; vy /= l; vz /= l;
   const cl = hypot(vy, -vx), ux = vy / cl, uy = -vx / cl, P = (w, a, u) => [W[0] + w * -uy * vz + a * vx + u * ux, W[1] + w * ux * vz + a * vy + u * uy, W[2] + w * (uy * vx - ux * vy) + a * vz];
-  const out = FING.map((i) => { const q = 0.085 * f * (1 - abs(i) * 0.08), a = P(i * 0.039 * f, 0.1 * f + q, -0.012 * f), c = P(i * 0.027 * f, 0.1 * f, 0); return [a, dir(c, a)]; });
-  const a = P(-0.015 * f, 0.1 * f, -0.03 * f), c = P(-0.05 * f, 0.045 * f, 0); out.push([a, dir(c, a)]); return out;
+  const out = FING.map((i) => { const q = 0.085 * f * (1 - abs(i) * 0.08), a = P(i * 0.039 * f, 0.1 * f + q, 0.02 * f), c = P(i * 0.027 * f, 0.1 * f, 0); return [a, dir(c, a)]; });
+  const a = P(-0.034 * f, 0.097 * f, 0.044 * f), c = P(-0.046 * f, 0.035 * f, 0.008 * f); out.push([a, dir(c, a)]); return out;
 }
 const dir = (a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = hypot(...d) || 1; return d.map((v) => v / l); };
 export const toeTips = (j, k) => k === 0 ? FING.map((i) => [[j.WR[0] + i * 0.033, 0.026, j.WR[2] + 0.14 - abs(i) * 0.008], [i * 0.1, -0.2, 0.97]])

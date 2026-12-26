@@ -49,9 +49,12 @@ const XR_STUB = `class WebXRManager extends EventDispatcher {
 \tsetAnimationLoop() {} updateCamera() {} getCamera() { return null; } dispose() {}
 \thasDepthSensing() { return false; } getDepthSensingMesh() { return null; } getEnvironmentBlendMode() {}
 }`;
+// (v68) and the classes whose questions trim-three.mjs answers with no (NEVER): the game can't use them without taking theirs out there first.
+const GONE = /\b(Video|Compressed|CompressedArray|CompressedCube|External|Framebuffer|Cube|Data3D)Texture\b|\bWebGL(3D|Cube)RenderTarget\b|\b(CubeCamera|ArrayCamera|BatchedMesh|SkinnedMesh|Sprite|Line|LineSegments|LineLoop|LOD|LightProbe|RectAreaLight|SpotLight|FogExp2)\b|\b(InterleavedBuffer|GLBuffer)Attribute\b|\b(MeshToon|MeshPhong|MeshLambert|MeshDistance|MeshMatcap|MeshNormal|LineBasic|LineDashed|Points|Sprite|Shadow|RawShader)Material\b/;
 const trimThree = () => ({
   name: 'trim-three-shaders',
   transform(code, id) {
+    if (/\/src\/\w+\.js$/.test(id)) for (const m of code.matchAll(/import\s*\{([^}]*)\}\s*from 'three'/g)) { const w = GONE.exec(m[1]); if (w) this.error(`trim-three: ${w[0]} is not in this build (scripts/trim-three.mjs, NEVER)`); }
     const hush = process.env.LONG_NAMES ? (c) => c : quiet;
     if (id.includes('three.core.js')) { try { return hush(trimCore(code)); } catch (e) { this.error(e.message); } }
     if (!id.includes('three.module.js')) return null;

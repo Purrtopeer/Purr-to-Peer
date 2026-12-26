@@ -39,15 +39,18 @@ export function loft(st, clad = 2, doors = [], extra = []) {
       else (gl ? ig : ib).push(...q);
     }
   }
-  for (const [i, fl] of [[0, 0], [st.length - 1, 1]]) {
-    const c = pos.length / 3, d = (st[i][5] || 0) & 4 ? 0.03 : 1;
-    pos.push(0, (st[i][2] + st[i][3]) / 2, st[i][0]); col.push(d, d, d);
-    for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + (k + 1) % n; fl ? ib.push(c, b, a) : ib.push(c, a, b); }
+  // (v67) the nose and the tail: flat panels with corners of their own, built in level strips. (As a fan from one point in
+  // the middle, sharing the sides' corners, they showed a dark cross.)
+  for (const i of [0, st.length - 1]) {
+    const c = pos.length / 3;
+    for (let k = 0; k < n; k++) { const v = (i * n + k) * 3, d = ti[k] <= clad ? 0.03 : 1; pos.push(pos[v], pos[v + 1], pos[v + 2]); col.push(d, d, d); }
+    for (let j = 0; j < 14; j++) { const q = c + j, r = q + 1, u = c + 27 - j, w = c + (28 - j) % 28; ib.push(...(i ? [r, q, u, u, q, w] : [q, r, u, q, u, w])); }
   }
   const g = new BufferGeometry(), gl = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setIndex([...ib, ...ig, ...dq.flatMap((d) => d[0])]); g.computeVertexNormals(); // smooth across the door seams
   const nor = Array.from(g.attributes.normal.array), ad = new Array(pos.length).fill(0), map = new Map();
+  for (let i = 0; i < nor.length; i += 3) if (Math.hypot(nor[i], nor[i + 1], nor[i + 2]) < 0.5) nor[i + 2] = Math.sign(pos[i + 2]) || 1; // (v68: the corners of the nose and the tail had none: a broken pixel there, now and then, that the glow made a black blot)
   const tag = (slot) => { const [z0, , sl] = doors[slot >> 1], w = (st.find((q) => Math.abs(q[0] - z0) < 1e-3) || [0, 1])[1]; return [slot & 1 ? -w : w, z0, slot + (sl ? 5 : 1)]; };
   for (const [q, gls, slot] of dq) {
     const t = tag(slot);

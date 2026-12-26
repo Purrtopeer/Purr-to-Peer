@@ -152,10 +152,43 @@ export function trimModule(code) {
   code = replaceBlock(code, '\t\tfunction renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera ) {', '\t\tfunction renderTransmissionPass() {}');
   code = replaceBlock(code, '\tfunction VSMPass( shadow, camera ) {', '\tfunction VSMPass() {}');
   for (const m of ['compileCubemapShader', 'compileEquirectangularShader']) code = replaceBlock(code, `\t${m}() {`, `\t${m}() {}`);
-  return replaceBlock(code, '\t_textureToCubeUV( texture, cubeUVRenderTarget ) {', '\t_textureToCubeUV() {}');
+  code = replaceBlock(code, '\t_textureToCubeUV( texture, cubeUVRenderTarget ) {', '\t_textureToCubeUV() {}');
+  // (v68) cube maps made of pictures, and backgrounds that are pictures (the sky is a colour); point lights throw no shadows here
+  code = replaceBlock(code, 'function WebGLCubeMaps( renderer ) {', 'function WebGLCubeMaps() { return { get( t ) { return t; }, dispose() {} }; }');
+  code = replaceBlock(code, 'function WebGLCubeUVMaps( renderer ) {', 'function WebGLCubeUVMaps() { return { get( t ) { return t; }, dispose() {} }; }');
+  code = replaceBlock(code, '\tfunction addToRenderList( renderList, scene ) {', '\tfunction addToRenderList() {}');
+  const s0 = code.indexOf('function WebGLShadowMap( renderer, objects, capabilities ) {'), s1 = braceEnd(code, code.indexOf('{', s0)), S = code.slice(s0, s1).replaceAll('light.isPointLight === true', 'false');
+  if (s0 < 0 || S.length > s1 - s0 - 20) throw new Error('trim-three: point light shadows not found');
+  code = code.slice(0, s0) + S + code.slice(s1);
+  // drawing straight into a texture with several samples (an extension of headsets' browsers) and throwing away a depth buffer early (only there)
+  code = replaceBlock(code, '\tfunction useMultisampledRTT( renderTarget ) {', '\tfunction useMultisampledRTT() { return false; }');
+  const q = code.replace(/(const supportsInvalidateFramebuffer = )[^;]+;/, '$1false;').replace(/(const multisampledRTTExt = )[^;]+;/, '$1null;'); if (q.length > code.length - 100) throw new Error('trim-three: headset switches not found');
+  const [c, n] = never(q); if (n < 100) throw new Error(`trim-three: only ${n} questions answered`);
+  return c;
 }
 
 export function trimCore(code) {
   code = replaceBlock(code, 'const _colorKeywords = {', 'const _colorKeywords = {}');
-  return replaceBlock(code, '\traycast( raycaster, intersects ) {', '\traycast() {}', true);
+  // (v68) a running number instead of a long random name for every object: nothing here saves or loads them
+  code = replaceBlock(code, 'function generateUUID() {', "let _nr = 0;\nfunction generateUUID() { return 'u' + ( ++ _nr ); }");
+  return never(replaceBlock(code, '\traycast( raycaster, intersects ) {', '\traycast() {}', true))[0];
+}
+
+// (v68) What an object, a texture, a material or a light of three.js can say about itself, and what none of this game's ever does: videos, compressed,
+// cube and 3D textures, skinned and batched meshes, lines and sprites, spot and area lights, the materials whose shaders are left out (vite.config.js),
+// fog that grows by the square, headsets. Each question is answered with false right here, so that the minifier drops what would follow. The game
+// itself may not use one of the classes: vite.config.js stops the build if it does.
+export const NEVER = new Set(`isVideoTexture isVideoFrameTexture isCompressedTexture isCompressedArrayTexture isCompressedCubeTexture isExternalTexture isFramebufferTexture isCubeTexture
+isCubeDepthTexture isData3DTexture isWebGL3DRenderTarget isWebGLCubeRenderTarget isXRRenderTarget isPresenting isBatchedMesh isSkinnedMesh isSprite isLine isLineSegments isLineLoop isLOD isLightProbe
+isRectAreaLight isSpotLight isPointLightShadow isInterleavedBufferAttribute isGLBufferAttribute isMeshToonMaterial isMeshPhongMaterial isMeshLambertMaterial isMeshDistanceMaterial
+isMeshMatcapMaterial isMeshNormalMaterial isMeshGouraudMaterial isLineBasicMaterial isLineDashedMaterial isPointsMaterial isSpriteMaterial isShadowMaterial isRawShaderMaterial isFogExp2 isArrayCamera`.split(/\s+/));
+export function never(code) {
+  const R = [], walk = (n, p, key) => {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'MemberExpression' && !n.computed && NEVER.has(n.property.name) && !(p.type === 'AssignmentExpression' && key === 'left')) { R.push([n.start, n.end]); return; }
+    for (const k in n) { const v = n[k]; if (Array.isArray(v)) { for (const c of v) if (c && typeof c.type === 'string') walk(c, n, k); } else if (v && typeof v.type === 'string') walk(v, n, k); }
+  };
+  walk(parse(code, { ecmaVersion: 'latest', sourceType: 'module' }));
+  R.sort((a, b) => b[0] - a[0]); for (const [a, b] of R) code = code.slice(0, a) + 'false' + code.slice(b);
+  return [code, R.length];
 }

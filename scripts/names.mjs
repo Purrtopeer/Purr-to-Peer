@@ -61,11 +61,20 @@ const joins = (ast) => {
   return (n) => two.some((p) => n.startsWith(p)) || one.test(n);
 };
 
+// (v68) A name that begins with a value and ends with a text (a[k + 'T'] for heldT) can't be told from here: heldT would get a short name and a[k + 'T']
+// would look for the long one. The build stops; write such names out.
+const pieces = (ast) => {
+  const str = (n) => (n.type === 'Literal' && typeof n.value === 'string') || n.type === 'TemplateLiteral' || (n.type === 'BinaryExpression' && (str(n.left) || str(n.right))), first = (n) => (n.type === 'BinaryExpression' ? first(n.left) : n);
+  const look = (n) => { const f = n.type === 'TemplateLiteral' ? (n.quasis[0].value.cooked ? null : n) : n.type === 'BinaryExpression' && n.operator === '+' && str(n) && !str(first(n)) ? n : null; if (f) throw new Error('names: a name put together that begins with a value, near place ' + n.start); };
+  const walk = (n) => { if ((n.type === 'MemberExpression' || n.type === 'Property') && n.computed) look(n.type === 'Property' ? n.key : n.property); for (const k in n) { const v = n[k]; if (Array.isArray(v)) { for (const c of v) if (c && typeof c.type === 'string') walk(c); } else if (v && typeof v.type === 'string') walk(v); } };
+  walk(ast);
+};
+
 // The table: name -> short name. keep: more text whose words stay (index.html, the tests' own names).
 export function plan(code, keep = []) {
   const dom = new Set(words(readFileSync(new URL('../node_modules/terser/tools/domprops.js', import.meta.url), 'utf8')));
   const stay = new Set(keep.flatMap(words)), count = new Map(), sh = new Map();
-  const ast = parsed(code), joined = joins(ast);
+  const ast = parsed(code), joined = joins(ast); pieces(ast);
   names(ast, (n, a, b, s) => { count.set(n, (count.get(n) || 0) + 1); if (s) sh.set(n, (sh.get(n) || 0) + 1); }, (t) => {
     if (!prose(t)) words(t).forEach((w) => stay.add(w));
     for (const w of [t, ...[...t.matchAll(/\b(?:uniform|attribute|varying)\s+\w+\s+(\w+)/g)].map((m) => m[1])]) if (FREE.has(w) && !OWN.has(w)) throw new Error(`names: '${w}' is a string or a shader's name: take it out of FREE`);

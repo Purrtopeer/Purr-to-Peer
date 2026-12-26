@@ -32,7 +32,7 @@ export const OUT = 420;
 // offline: seconds the mesh may stay offline, tower: seconds to bring down a finished rats' relay (v58), xp: upgrade points, regen: Purr's healing. Royals: warn = how long their
 // attack warnings last, combo = whether they team up in the finale, extra = extra projectiles, bcd = attack cooldowns.
 export const DIFF = {
-  rookie: { name: 'Rookie', count: 0.8, hp: 0.85, speed: 0.97, dmg: 0.6, relay: 0.6, boss: 0.65, offline: 45, tower: 45, xp: 0.6, regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take about half the damage, and a silent town gives you 45 s to restore the signal.' },
+  rookie: { name: 'Rookie', count: 0.8, hp: 0.85, speed: 0.97, dmg: 0.7, relay: 0.7, boss: 0.65, offline: 45, tower: 45, xp: 0.6, regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take 30% less damage than on Normal, and a silent town gives you 45 s to restore the signal.' },
   normal: { name: 'Normal', count: 1, hp: 1, speed: 1, dmg: 1, relay: 1, boss: 1, offline: 30, tower: 40, xp: 0.5, regen: 1, warn: 1, combo: true, extra: 0, bcd: 1, kid: 10, desc: 'The game as designed.' },
   hard: { name: 'Hard', count: 1.25, hp: 1.25, speed: 1.06, dmg: 1.3, relay: 1.3, boss: 1.3, offline: 22, tower: 40, xp: 0.45, regen: 0.8, warn: 0.85, combo: true, extra: 1, bcd: 0.9, kid: 11, desc: 'More, tougher rats that hit harder, slower upgrades, and only 22 s to get a silent town talking again.' },
 };

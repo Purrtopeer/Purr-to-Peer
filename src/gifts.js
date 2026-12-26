@@ -68,7 +68,7 @@ export class Gifts {
     if (box) { // the talk about it, and as it begins the case stands on the porch
       G.story.talk(k, { soon: 1, w, go: () => {
         Object.assign(b, { box: k, call: 0, x: h.doorstep.x + DX * h.facing, z: h.doorstep.z });
-        G.toast(`NEW WEAPON AT ${h.address}`, 'good'); G.S.build();
+        G.toast(`NEW WEAPON AT ${h.address.toUpperCase()}`, 'good'); G.S.build();
       } });
       return;
     }

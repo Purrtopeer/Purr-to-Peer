@@ -309,6 +309,9 @@ export class Winter {
     return 1;
   }
 
+  // (v67) How high the plough's bank is at (x, z), in metres.
+  bank(x, z) { const k = cell(x, z); return k < 0 ? 0 : this.data[k * 2 + 1] / 255; }
+
   // (v49) How much snow lies on grate g: the highest bank texel within 1.6 m of it (0 to 255; 255 is about 1 m).
   snowOn(g) {
     const D = this.data;

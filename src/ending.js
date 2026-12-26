@@ -12,14 +12,14 @@ import { glowMat, fxMat, hdr } from './gfx.js';
 import { kitGeometry, SHARED, waveRing } from './models.js';
 import { bare } from './geo.js';
 import { holo } from './people.js';
-import { clamp, damp, angDiff, rand, dist } from './util.js';
+import { clamp, damp, angDiff } from './util.js';
 import { LastStand } from './stand.js';
 import { royalJobs } from './creatures.js';
 import { PORCH } from './evs.js';
 
 const { sin, cos, PI, min, max, abs, hypot, atan2, random } = Math, N = { now: 1, prio: 3 }, sm = (k) => ((k = clamp(k, 0, 1)), k * k * (3 - 2 * k));
-// where the good rats stand once they are out of their cell, and the cats who come to thank him
-const RATS = [[-80.95, -39.1], [-79.35, -39.15], [-81.9, -38.6], [-78.1, -39.7]], CATS = [[-81.5, -36.7], [-82.5, -35.9], [-82.4, -37.7], [-83.5, -36.8], [-83.6, -38.3]];
+// where Peer, Buffer (with Ping) and Firewall (with Toast) stand once they are out of their cell, and the cats who come to thank him
+const RATS = [[-80, -38.05], [-81.45, -39.05], [-78.8, -39.1]], CATS = [[-81.5, -36.7], [-82.5, -35.9], [-82.4, -37.7], [-83.5, -36.8], [-83.6, -38.3]];
 
 // light that fades out upwards (or not at all)
 const fade = (g, flat) => { const p = g.attributes.position; return g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: p.count * 3 }, (_, i) => (flat || p.getY((i / 3) | 0) < 0.5 ? 1 : 0)), 3)); };
@@ -45,7 +45,7 @@ export class Ending {
     for (const g of this.guns || []) g.removeFromParent(); this.guns = []; this.war.reset();
     if (!this.out) return; this.out = false; G.relaysDirty = true;
     for (const r of G.rats.list) r.swarmT = 9; // (Endless Night goes on from the last picture: the small ones stay)
-    for (const q of [P.peer, ...P.rats]) P.stand(q);
+    for (const q of P.all) P.stand(q);
     V.root.position.set(VAN.x, 0, VAN.z); V.root.rotation.y = V.rearT = V.hole.value = 0; V.marks.visible = V.rack.visible = true; if (this.arms) this.arms.visible = false;
   }
 
@@ -89,7 +89,7 @@ export class Ending {
     this.coneM.opacity = 0.075 * k * fl; this.ring.scale.setScalar(0.35 + 0.75 * ((t * 0.7) % 1));
     if (!this.on && k < 0.02) this.call(null);
   }
-  arm(a, k) { const m = this.G.purrM.guns[k].clone(), h = a.m.arms[1].fore; m.visible = true; m.position.set(0, -0.115, 0.02); m.rotation.set(PI / 2, 0, 0); m.scale.setScalar(0.95); h.add(m); this.guns.push(m); a.gun = k; }
+  arm(a, k) { const m = this.G.purrM.guns[k].clone(), h = a.m.arms[a.helps && a.helps.at < 0 ? 0 : 1].fore; m.visible = true; m.position.set(0, -0.115, 0.02); m.rotation.set(PI / 2, 0, 0); m.scale.setScalar(0.95); h.add(m); this.guns.push(m); a.gun = k; }
 
   // ------------------------------------------------------------ running it
   start() {
@@ -127,8 +127,8 @@ export class Ending {
   }
 
   // ------------------------------------------------------------ 1: the bars rise, the cats
-  rise() {
-    if (this.up) return; this.up = 1; const G = this.G, P = G.prison; let t = 0; G.S.gate();
+  rise(now) {
+    if (this.up) return; this.up = 1; const G = this.G, P = G.prison; let t = now ? 2.2 : 0; G.S.gate();
     this.live.push((dt) => { t += dt; const k = sm(t / 2.2); for (const c of P.cells) c.bars.position.y = k * 3.3; if (t < 2.2) G.shake(0.05); });
     const out = (a, w) => { a.path = a.cell.out.map(([x, z]) => [x || a.x, z || a.z]); [a.tx, a.tz] = a.path[0]; a.wait = w; };
     P.mice.forEach((a, i) => out(a, 1.4 + i * 0.22));
@@ -137,8 +137,7 @@ export class Ending {
   *cells() {
     const G = this.G, P = G.prison;
     this.up = 0; this.place(-80, -36.6, 0.45);
-    // (v62, the owner) Peer's friends don't walk about in here any more: they stand behind him, and all five look at Purr
-    P.rats.forEach((r, i) => { const x = RATS[i][0], z = RATS[i][1] - 2.3; Object.assign(r, { x, z, path: null, free: true, yaw: atan2(-80 - x, -36.6 - z) }); }); P.peer.free = true;
+    P.release(1); // (v68: he may never have been here before the last fight: the locks are open by now)
     this.cut(-80.05, -36.8, 0.68, 0.25, 0.14, 0.3, -0.02, 0.01);
     this.cue = { 'X-08': () => this.rise(), 'X-09': () => this.cut(-81.35, -36.75, 0.26, 0.17, 0.14, 0.75, 0.02), 'X-23': () => this.cut(-80, -36.6, 0.66, 0.2, 0.1, -0.95, 0.02), 'X-11': () => this.cut(-81.2, -36.75, 0.32, 0.24, 0.16, 0.12, 0, 0.02) };
     yield 0.6; this.say('open'); yield this.read;
@@ -148,26 +147,38 @@ export class Ending {
     this.cut(-81.7, -36.9, 0.4, 0.42, 0.34, -0.25, -0.05); yield 1.8;
   }
   // ------------------------------------------------------------ 2: Peer, Theo, the headsets, Bom's cry
+  // (v68, the owner) a leans on b, on his side s (1: his left); now: he already does
+  prop(a, b, s, now) { Object.assign(a, { on: b, at: s, lean: now ? 1 : 0, sitT: 0, path: null, lx: a.x, lz: a.z }); b.helps = a; if (now) a.sit = 0; }
   *friends() {
-    const G = this.G, P = G.prison, a = P.peer, p = G.purr, all = [a, ...P.rats], doc = G.evs.list[DOC].fam[0], bom = G.evs.list[BOM].fam[0], X = -78.35, Z = -38.1;
-    if (!this.up) { this.rise(); for (const c of P.cells) c.bars.position.y = 3.3; } // (the first act was skipped)
+    const G = this.G, P = G.prison, a = P.peer, all = P.all, [ping, buf, fire, toast] = P.rats, lead = [a, buf, fire], doc = G.evs.list[DOC].fam[0], bom = G.evs.list[BOM].fam[0], X = -78.35, Z = -38.1, up = G.R.w < G.R.h ? 1.25 : 1;
+    this.rise(1); // (the first act was skipped)
     for (const c of P.cats) if (c.stay) c.gone = true;
     this.place(-81.15, -37, 2.3);
-    // (v62: all five come straight out, side by side, then stand still and turn to Purr; before, some ran round and round Peer, who stood in their way)
-    all.forEach((q, i) => { const [x, z] = i ? RATS[i - 1] : [-80, -38.05]; Object.assign(q, { x, z: z - 2.3, tx: x, tz: z, yaw: 0, path: [[x, z]], wait: i * 0.12, pace: 1.5, stay: true, free: !i, gone: false }); });
-    this.cut(-80.3, -37.9, 0.45, 0.42, 0.28, -0.35, 0.02);
-    const face = (o) => { for (const q of all) q.face = o; }, far = (k = 0) => this.cut(-79.6, -37.9, 0.5, 0.33, 0.2, 0.02, 0.012, k), peer = (d, y) => this.cut(-80, -38.05, 0.5, d, 0.1, y, 0, 0.012), me = () => this.cut(-81.15, -37, 0.62, 0.2, 0.08, 1.75, -0.02), theo = (d) => this.cut(X, Z, 0.8, d, 0.06, -0.85, 0.015);
+    // Ping and Toast can't get up by themselves: Buffer, Firewall and Peer help them to their feet, and they come out limping, each with an arm over his friend's shoulders
+    P.release(1); const to = (q, x, z, face) => Object.assign(q, { x, z, face, yaw: atan2(face.x - x, face.z - z), help: face, bend: 0, bendT: 0, path: null });
+    to(buf, ping.x - 0.33, ping.z + 0.2, ping); to(fire, toast.x + 0.36, toast.z + 0.2, toast); to(a, toast.x - 0.37, toast.z + 0.24, toast);
+    this.cut(-80.45, -43, 0.36, 0.21 * up, 0.16, 0.14, -0.03, 0.03); yield 0.35;
+    for (const q of lead) q.bendT = 0.75; yield 0.55;
+    const S = { x: -80, z: -30 }; for (const [q, b, s] of P.pairs) { this.prop(q, b, s); b.face = S; } G.S.nibble(); yield 0.35;
+    for (const q of lead) q.bendT = 0; yield 0.45; a.face = S; for (const q of lead) q.help = null; yield 0.75;
+    lead.forEach((q, i) => { const [x, z] = RATS[i]; Object.assign(q, { x, z: z - [2, 1.15, 1.25][i], tx: x, tz: z, yaw: 0, path: [[x, z]], wait: 0, pace: [0.95, 0.46, 0.48][i], stay: true, free: !i, face: null }); }); for (const [q, b, s] of P.pairs) this.prop(q, b, s, 1); P.folk(0);
+    this.cut(-80.15, -38.6, 0.42, 0.36 * up, 0.24, -0.3, 0.02);
+    const face = (o) => { for (const q of lead) q.face = o; }, T = { x: X, z: Z }, far = (k = 0) => this.cut(-79.8, -38.1, 0.5, 0.35 * up, 0.2, 0.02, 0.012, k), peer = (d, y) => this.cut(-80, -38.05, 0.5, d, 0.1, y, 0, 0.012), me = () => this.cut(-81.15, -37, 0.62, 0.2, 0.08, 1.75, -0.02), theo = (d) => this.cut(X, Z, 0.8, d, 0.06, -0.85, 0.015), one = (q, d, y) => { const l = q.on || q; l.yaw = y; l.face = { x: l.x + sin(y) * 9, z: l.z + cos(y) * 9 }; P.folk(0); this.cut(q.x, q.z, 0.4 * q.m.b.sz + 0.06, d, 0.07, y + (q.on ? 0.12 : -0.12) * (q.at || q.helps.at), 0.02, 0.02); };
     this.cue = {
       'X-12': () => peer(0.17, -0.25), 'X-13': me,
-      'X-33': () => { this.call(doc, X, Z, -PI / 2); face({ x: X, z: Z }); this.turnTo(X, Z); G.S.relayOnline(); far(); },
-      'X-34': () => theo(0.2), 'X-35': () => peer(0.16, 0.8), 'X-36': () => peer(0.13, 0.55), 'X-37': () => { this.sit = -1; theo(0.22); },
-      'X-14': () => { this.on = 0; face(null); this.turnTo(-80, -38); this.cut(-80.85, -39, 0.48, 0.16, 0.09, 0.27, 0.01); }, 'X-15': () => peer(0.17, -0.25), 'X-16': me,
-      'X-17': () => { this.toss(all); this.cut(-80.4, -37.8, 0.45, 0.32, 0.24, 0.3, 0.02); }, 'X-18': () => this.cut(-79.9, -37.7, 0.3, 0.14, 0.2, 0.25, 0.03, 0.01),
-      'X-38': () => { this.call(bom, X, Z, -PI / 2, 0xff2f22, 1); face({ x: X, z: Z }); this.turnTo(X, Z); G.S.alarm(); G.shake(0.25); theo(0.2); let t = 0, n = 0; this.live.push((dt) => { if (this.on && this.fig && (n += dt) > 0.4) { n = 0; G.S.buzz(); } if (this.code === 'X-38' && t < 1.6 && (t += dt) >= 1.6) this.cry(); }); },
+      'X-33': () => { this.call(doc, X, Z, -PI / 2); face(T); this.turnTo(X, Z); G.S.relayOnline(); far(); },
+      'X-34': () => theo(0.2), 'X-35': () => peer(0.16, 0.5),
+      // a picture of each as his name is said (and written), then Peer again
+      'X-42': () => { let t = 0, k = -1, free = 0; const u = G.ui; this.live.push((dt) => { if (this.code !== 'X-42') return; const n = min(4, ((t += dt) / 0.95) | 0), e = [5, 13, 23, 30, 1e9][n]; if (n !== k) { k = n; if (n < 4) one(P.rats[n], 0.105, [0.45, 0.3, -0.62, -0.5][n]); else { face(T); peer(0.15, 0.35); } } if (u.shown > e + 4) free = 1; if (!free) u.shown = min(u.shown, e); }); },
+      'X-36': () => peer(0.13, 0.62), 'X-37': () => { this.sit = -1; theo(0.22); }, 'X-43': () => { this.sit = 0; me(); },
+      'X-14': () => { this.turnTo(fire.x, fire.z); one(fire, 0.12, -0.6); }, 'X-15': () => { this.call(null); a.face = fire; fire.face = a; a.yaw = 2.1; if (up > 1) this.cut(-80, -38.05, 0.5, 0.14, 0.08, 2.9, 0.015); else this.cut(-79.4, -38.5, 0.44, 0.17, 0.08, 3.86, 0.015); }, 'X-44': () => { face(null); this.turnTo(-80, -38.4); me(); },
+      'X-45': () => { this.call(doc, X, Z, -PI / 2); face(T); theo(0.2); }, 'X-46': () => { this.turnTo(X, Z); this.cut(-79.95, -38.1, 0.48, 0.33 * up, 0.16, -0.2, 0.012); }, 'X-47': me,
+      'X-17': () => { this.on = 0; face(null); this.turnTo(-80, -38); this.toss(all); this.cut(-80.4, -37.8, 0.45, 0.32, 0.24, 0.3, 0.02); }, 'X-18': () => this.cut(-79.9, -37.7, 0.3, 0.14, 0.2, 0.25, 0.03, 0.01),
+      'X-38': () => { this.call(bom, X, Z, -PI / 2, 0xff2f22, 1); face(T); this.turnTo(X, Z); G.S.alarm(); G.shake(0.25); theo(0.2); let t = 0, n = 0; this.live.push((dt) => { if (this.on && this.fig && (n += dt) > 0.4) { n = 0; G.S.buzz(); } if (this.code === 'X-38' && t < 1.6 && (t += dt) >= 1.6) this.cry(); }); },
       'X-39': () => { this.on = 0; if (this.peek) { this.peek = 0; G.ui.dip(); this.cast.length = 0; this.war.reset(); this.lit = false; this.dark = []; this.layer('sewer'); } me(); this.hop(0.25, 0.3); }, 'X-40': () => far(0.02),
       'X-19': () => { this.on = 0; face(null); this.turnTo(-80, -38); G.S.pickup(); this.arm(a, 'laser'); this.cut(-80.55, -37.6, 0.5, 0.21, 0.1, 0.55, -0.03); }, 'X-41': () => far(),
     };
-    yield 2.4;
+    yield 2.5;
     this.say('peer'); this.say('doc'); this.say('xeti'); yield this.read;
     this.say('back', { n: G.st.headsets }); yield this.read;
     this.chip.visible = false; far(); yield 0.7;
@@ -175,7 +186,7 @@ export class Ending {
     this.on = 0; if (!a.gun) this.arm(a, 'laser');
     // off to the ladder
     this.cut(-76, -37.2, 0.5, 0.75, 0.24, 1.1); this.walk(6.5, [-76, -36.9], [-66, -37]); G.S.whoosh();
-    for (const [i, q] of all.entries()) { q.pace = 3.4 - i * 0.15; q.stay = false; q.path = [[-76, -37.4 - (i % 2) * 0.5], [-66, -37.5]]; [q.tx, q.tz] = q.path[0]; q.wait = i * 0.12; }
+    lead.forEach((q, i) => { q.pace = [3.2, 1.2, 1.1][i]; q.stay = false; q.face = null; q.path = [[-76, -37.4 - (i % 2) * 0.6], [-66, -37.5]]; [q.tx, q.tz] = q.path[0]; q.wait = i * 0.12; });
     yield 1.9;
   }
   // Purr hands back the headsets he took from the King's children: they float over, one to each
@@ -194,7 +205,7 @@ export class Ending {
   town() {
     const G = this.G; this.layer('surface'); this.lit = this.out = true; G.headsets.length = 0; this.call(null); this.chip.visible = false;
     for (const h of G.houses) { h.steelK = h.humK = 0; h.steel.visible = h.shut = h.hum = h.mute = false; }
-    for (const q of [G.prison.peer, ...G.prison.rats]) { G.R.surface.add(q.m.root); q.path = null; q.face = null; q.gone = q.stay = false; q.free = true; }
+    G.prison.release(1); for (const q of G.prison.all) { G.R.surface.add(q.m.root); Object.assign(q, { path: null, face: null, help: null, bend: 0, bendT: 0, sit: 0, sitT: 0, on: null, lean: 0, gone: false, stay: false, free: true }); }
   }
   // the van along the avenue: arriving (slowing down) or leaving
   roll(x0, x1, z, T, stop) {
@@ -206,25 +217,26 @@ export class Ending {
   }
   *street() {
     if (this.war.left) this.live.push(() => this.war.make()); // (the parts before were skipped: all of them now)
-    const G = this.G, P = G.prison, V = G.van, all = [P.peer, ...P.rats], g = GRATES[1], X = 5.6, Z = -35.6;
+    const G = this.G, P = G.prison, V = G.van, all = P.all, lead = [P.peer, P.rats[1], P.rats[2]], g = GRATES[1], X = 5.6, Z = -35.6;
     G.ui.dip(); this.town(); if (!all[0].gun) this.arm(all[0], 'laser');
     this.armory(); V.rack.visible = false; V.hole.value = 0.82; V.rearT = 1;
     this.place(g.x, g.z, 0.2 + PI); this.hop(1.1, 0.55); this.walk(4.2, [g.x - 0.7, g.z - 2.8]); G.S.slam();
     this.cut(g.x - 0.2, g.z - 2.1, 0.75, 0.42, 0.16, 1.15 + PI, 0.03);
     this.roll(52, X, Z, 3.1, true);
-    // out of the grate, over the road, up into the van
-    all.forEach((q, i) => {
-      let t = -0.75 - i * 0.42, s = 0; Object.assign(q, { x: g.x - (i % 2 ? 0.16 : -0.16), z: g.z, y: -2, yaw: 0.3 + PI, pace: 3.3 });
+    // out of the grate, over the road, up into the van: Peer, then Buffer with Ping and Firewall with Toast (v68: the two limp; helped along; in the van the others take a gun in the hand they have free)
+    for (const [q, b, s] of P.pairs) this.prop(q, b, s, 1);
+    lead.forEach((q, i) => {
+      let t = -0.7 - i * 0.6, s = 0; Object.assign(q, { x: g.x - (i % 2 ? 0.16 : -0.16), z: g.z, y: -2, yaw: 0.3 + PI, pace: i ? 1.75 : 3.1 });
       this.live.push((dt) => {
-        if ((t += dt) < 0) return;
-        if (!s) { q.y = -0.7 + 0.95 * sin(min(1, t / 0.4) * PI * 0.7); if (t > 0.42) { s = 1; q.y = 0; q.stay = true; q.path = [[g.x - 0.3 - i * 0.2, g.z - 2.4], [X + 4.3, Z - (i - 2) * 0.22]]; [q.tx, q.tz] = q.path[0]; q.wait = 0; } }
+        if ((t += dt) < 0) return; const x1 = X + 1 + i * 0.62, z1 = Z + [0, 0.42, -0.42][i];
+        if (!s) { q.y = -0.7 + 0.95 * sin(min(1, t / 0.4) * PI * 0.7); if (t > 0.42) { s = 1; q.y = 0; q.stay = true; q.path = [[g.x - 0.3 - i * 0.2, g.z - 2.4], [X + 4.3, Z - (i - 1) * 0.3]]; [q.tx, q.tz] = q.path[0]; q.wait = 0; } }
         else if (s === 1 && !(q.path && q.path.length) && abs(V.root.position.x - X) < 0.05) { s = 2; t = 0; q.x0 = q.x; q.z0 = q.z; q.path = null; }
-        else if (s === 2) { const k = min(1, t / 0.45), x1 = X + 1.0 + (i >> 1) * 0.7, z1 = Z - (i % 2 ? 0.42 : -0.42) * (i ? 1 : 0); q.x = q.x0 + (x1 - q.x0) * k; q.z = q.z0 + (z1 - q.z0) * k; q.y = 0.45 * k + 0.55 * sin(k * PI); q.yaw = -PI / 2; if (k === 1) { s = 3; q.y = 0.45; if (i) this.arm(q, ['kibble', 'fishbone', 'hairball', 'laser'][i - 1]); } }
-        else if (s === 3) { q.x = V.root.position.x + 1.0 + (i >> 1) * 0.7; q.face = { x: q.x + 9, z: q.z }; }
+        else if (s === 2) { const k = min(1, t / 0.45); q.x = q.x0 + (x1 - q.x0) * k; q.z = q.z0 + (z1 - q.z0) * k; q.y = 0.45 * k + 0.55 * sin(k * PI); q.yaw = -PI / 2; if (k === 1) { s = 3; q.y = 0.45; if (i) this.arm(q, ['fishbone', 'hairball'][i - 1]); } }
+        else if (s === 3) { q.x = V.root.position.x + 1 + i * 0.62; q.face = { x: q.x + 9, z: q.z }; }
       });
     });
-    yield 2; this.cut(8.6, -34.8, 0.85, 0.6, 0.24, PI - 1.0, 0.03);
-    yield 3.9; this.turnTo(X, Z); yield 0.4;
+    P.folk(0); yield 2; this.cut(8.6, -34.8, 0.85, 0.6, 0.24, PI - 1.0, 0.03);
+    yield 4.7; this.turnTo(X, Z); yield 0.4;
     this.live.push((dt) => { V.rearT = max(0, V.rearT - dt * 2.4); }); G.S.slam(); this.vanGo = 1; yield 0.7;
     this.roll(X, -32, Z, 5.5, false); G.S.evChirp(); this.cut(6.5, -34.4, 1.1, 0.85, 0.2, PI - 1.35, 0.01); yield 2.6;
     // at Theo's door
@@ -244,7 +256,11 @@ export class Ending {
     const G = this.G, h = G.houses[DOC], D = h.doorstep, fam = G.evs.list[DOC].fam, V = G.van;
     G.ui.dip(); V.rearT = 0; V.root.position.set(D.x + 9.5, 0, -36.2); V.root.rotation.y = -PI / 2; this.live.length = 0;
     this.cast.push([fam[0], D.x, PORCH, h.front + 1.4, 0, 0, 0, -1.42], [fam[1], D.x - 0.1, 0.45, h.front - 0.35, 0, 0, 0, 0]); h.doorA = 1.4;
-    all.forEach((q, i) => { q.y = 0; q.gone = false; q.path = null; [q.x, q.z] = i ? [D.x - [-0.75, 0.95, -1.5, 1.7][i - 1], h.front + [3.6, 4, 5.2, 5.5][i - 1]] : [D.x, h.front + 2.2]; if (!i) { q.y = PORCH; q.gun = 0; this.guns[0].visible = false; } q.face = i ? { x: q.x + (q.x - D.x) * 9, z: q.z + 20 } : { x: D.x, z: h.front }; q.yaw = atan2(q.face.x - q.x, q.face.z - q.z); });
+    // Peer in Theo's arms; the others on guard before the house, Ping and Toast still held up by their friends
+    [0, 2, 3].forEach((k, i) => {
+      const q = all[k], x = D.x + [0, -1.15, 1.05][i], z = h.front + [2.2, 3.9, 4.3][i]; Object.assign(q, { x, z, y: i ? 0 : PORCH, gone: false, path: null, face: i ? { x: x + (x - D.x) * 4, z: z + 20 } : { x: D.x, z: h.front } });
+      if (i) { if (!q.gun) this.arm(q, ['fishbone', 'hairball'][i - 1]); } else { q.gun = 0; this.guns[0].visible = false; q.help = { x: D.x, z: h.front + 1.62, hy: 0.42, hk: 1 }; } q.yaw = atan2(q.face.x - q.x, q.face.z - q.z);
+    }); for (const [q, b, s] of G.prison.pairs) { this.prop(q, b, s, 1); q.gone = false; } G.prison.folk(0);
     this.place(-90, 40, 0); this.cut(D.x - 0.2, h.front + 2.4, 0.85, 0.44, 0.24, 0.46, -0.02);
     yield 2.6; this.cut(D.x + 0.05, h.front + 1.8, 1.05, 0.215, 0.07, 0.64, -0.015, 0.012); yield 2.8;
     this.cast.length = 0; h.doorA = 0;
@@ -275,7 +291,7 @@ export class Ending {
   round(x, z) { const G = this.G, W = this.war; this.place(x, z, PI / 2); W.put('attack', x, z, 0, x + 16.6, clamp(z, 32, 36) - 34.2); W.foes[1].show = false; W.still = 0; for (const b of W.foes) G.surf.unstick(b, 0.45); W.swarm(74, x - 6, x + 11, 28, 40, x, z); W.guns = 1; this.film(0); }
   *fight() {
     const G = this.G, p = G.purr, W = this.war, D = G.houses[BOM].doorstep; if (!this.out) this.town(); this.night(); this.cast.length = 0;
-    for (const q of [G.prison.peer, ...G.prison.rats]) q.gone = true;
+    for (const q of G.prison.all) q.gone = true;
     // he runs at them, down the street
     G.mode = 'play'; W.start(); this.place(-25, 33.3, PI / 2); W.put('siege', D.x, D.z); W.swarm(100, -7, 12, 30.5, 43, D.x, D.z); this.film(0);
     yield () => (p.x > -15 && this.T > 1.6) || this.T > 7;
@@ -310,7 +326,7 @@ export class Ending {
   }
   // ------------------------------------------------------------ 5: wave after wave, and still he fights
   *close() {
-    const G = this.G, W = this.war; if (!this.out) this.town(); this.cast.length = 0; if (!W.on) { G.mode = 'play'; W.start(); W.dark(); } this.night(BOM - 1, BOM + 1); if (!W.took) W.van.root.visible = false; W.took = 1; W.block(0); for (const q of [G.prison.peer, ...G.prison.rats]) q.gone = true;
+    const G = this.G, W = this.war; if (!this.out) this.town(); this.cast.length = 0; if (!W.on) { G.mode = 'play'; W.start(); W.dark(); } this.night(BOM - 1, BOM + 1); if (!W.took) W.van.root.visible = false; W.took = 1; W.block(0); for (const q of G.prison.all) q.gone = true;
     this.round(-2, 34); this.film(1); G.ui.el.cine.classList.remove('sk'); W.auto = [-2, 34]; W.gx = W.gz = W.ct = 0; W.hop = 0.6; W.lamps = [[-2.3, 2.3, 33.3, 0xcfeeff, 22], [3.4, 1.8, 35.4, 0xffb060, 9], [0.6, 1.8, 31.4, 0x54ff30, 8]];
     this.cam(-1.9, 34.8, 0.1, PI - 0.32, 0.34, 9.4, 34); yield 3.2; this.slow = 0.35; G.ui.el.cine.classList.add('tbc'); yield 0.9; this.slow = 1;
   }

@@ -295,7 +295,8 @@ export class UI {
         this.cur = this.q.splice(i, 1)[0];
         const c = this.cur; this.shown = this.hold = this.staticT = this.from = 0; this.full = false;
         E.who._v = E.txt._v = null;
-        txt(E.who, c.who); txt(E.next, '');
+        // (v67) on a phone a neighbour's first name and the address: the box is narrow, and the house is what matters ("IVY MONROE · #…")
+        txt(E.who, window.innerWidth < 480 ? c.who.replace(/^(\S+) .+( · #)/, '$1$2') : c.who); txt(E.next, '');
         E.dialogue.className = c.resident ? 'resident' : c.hint ? 'tip' : c.peer ? 'peer' : c.story ? 'story ' + c.story : c.who === 'MESH' ? 'story net' : ''; // (v62: Mesh OS is the Mesh in every bubble)
         E.dialogue.style.setProperty('--sc', c.col || (c.who === 'MESH' ? '#4fe3ff' : ''));
         c.held = c.pause && this.holds(); cls(E.dialogue, 'hold', c.held); // (v51, 21 Dec) add-on 3
@@ -612,7 +613,7 @@ export class UI {
   toggleDev() { if (this.G.mode === 'title') return; cls(this.el.dev, 'hidden', !this.el.dev.classList.contains('hidden')); }
   dev(a) {
     const G = this.G, s = G.st, p = G.purr;
-    if (G.mode !== 'play' && a !== 'heal') return;
+    if ((G.mode !== 'play' || G.end.war.on) && a !== 'heal') return; // (v67: not in the last fight, where a warp left him below in the rock)
     switch (a) {
       case 'skip':
         if (s.phase === 'finale') { for (const b of Object.values(G.royals.bosses)) if (b.state === 'fight' || b.state === 'arrive') G.royals.damageBoss(b, b.hp + 1); }
@@ -884,8 +885,10 @@ export class UI {
       g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.sin(i * 1.0472) * q * 1.35, z + Math.cos(i * 1.0472) * q * 1.35); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = '#1a1208'; g.beginPath(); g.arc(x, z, q * 0.55, 0, 6.3); g.fill();
       if (met) continue;
-      g.save(); g.translate(x, z); if (rad) g.rotate(-G.R.yaw);
-      this.word(g, (rad ? h.name.split(' ')[0] : h.name).toUpperCase(), 0, rad || h.facing > 0 ? -q * 2 : q * 2 + 9, rad ? 5 : 14, '#ffb35c'); g.restore();
+      // (v67: near the radar's upper edge the name goes under its icon, and at its sides a little inwards: they were cut off)
+      const w = G.R.yaw, sx = (x - p.x) * Math.cos(w) - (z - p.z) * Math.sin(w), sy = (x - p.x) * Math.sin(w) + (z - p.z) * Math.cos(w);
+      g.save(); g.translate(x, z); if (rad) g.rotate(-w);
+      this.word(g, (rad ? h.name.split(' ')[0] : h.name).toUpperCase(), rad ? -sx * 0.16 : 0, rad ? (sy < -12 ? 9.5 : -q * 2) : h.facing > 0 ? -q * 2 : q * 2 + 9, rad ? 5 : 14, '#ffb35c'); g.restore();
     }
   }
   // a word on a map, middle under it, dark round its edge

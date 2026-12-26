@@ -5,6 +5,8 @@
 // scene nor talk then). Without the pause for story the words go by while the game goes on, as ever.
 import { ALVA, AVE_HALF } from './config.js';
 import { PORCH } from './evs.js';
+import { HELD, WALL, OFF } from './cell.js';
+import { royalJobs } from './creatures.js';
 import { BODY } from './people.js';
 import { folk } from './story.js';
 import { angDiff, clamp, damp, dist, dist2, hyp } from './util.js';
@@ -19,7 +21,7 @@ export class Meet {
   // ------------------------------------------------------------ one scene
   // s: o who he meets (x, z, y), h how tall, r how wide, at: where Purr stands (else where he is), beat: seconds before the first line,
   // say(o): its talk, run(dt, t): what moves meanwhile, end(): what follows, clear: no small rats in the picture, lens: how far the
-  // camera of the picture of both stands off their line. False: not now (upgrade cards, a scene that still goes on)
+  // camera of the picture of both stands off their line, open: another first picture. False: not now (upgrade cards, a scene that still goes on)
   begin(s) {
     const G = this.G, u = G.ui, p = G.purr, o = s.o, C = G.combat, A = G.arsenal;
     if (this.on || G.opening || u.bannerOpen || G.mode !== 'play' || p.hp <= 0 || G.R.cinematic || G.end.war.on || (s.after && u.holds() && u.q.some((m) => m.pause && m.tk !== 'meet'))) return false; // (after: a talk that waits for its turn comes first: the grate lifted with one hand, then the one who did it)
@@ -27,10 +29,10 @@ export class Meet {
     if (!u.holds()) { say(); if (s.end) s.end(); return true; }
     if (u.cur) { u.q.unshift(u.cur); u.cur = null; } // (what was just being said comes again afterwards)
     this.on = s; this.t = this.said = this.tk = 0; this.line = null; this.go = say;
-    for (const L of [C.proj, C.acids, C.beams, C.bolts, C.waves, C.rocks, C.parts, A.shots, A.lobs]) L.length = 0;
+    for (const L of [C.proj, C.acids, C.beams, C.bolts, C.waves, C.rocks, C.parts, C.yarn, A.shots, A.lobs]) L.length = 0; // (v67: the Yarn Field's balls too, one could hang right before his face)
     for (const t of C.texts) t.el.remove(); C.texts.length = 0;
     G.freePurr(); G.S.purr(false); G.I.joyEnd(); G.R.shake = 0; u.dip(); u.cinematic(true); u.staticT = 0; u.el.dialogue.classList.add('hidden');
-    const [x, z] = s.at || [p.x, p.z]; G.end.place(x, z, atan2(o.x - x, o.z - z)); this.side(); this.view(s.first || 0);
+    const [x, z] = s.at || [p.x, p.z]; G.end.place(x, z, atan2(o.x - x, o.z - z)); this.side(); if (s.open) { this.k = -1; s.open(); } else this.view(s.first || 0);
     return true;
   }
   over() {
@@ -42,6 +44,7 @@ export class Meet {
     const G = this.G, s = this.on, u = G.ui, C = G.R.cinematic, mine = (m) => m && m.tk === 'meet';
     this.cast.length = 0; this.wait(dt);
     if (!s) return;
+    if (!u.holds()) { if (!this.said) this.go(); this.over(); return; } // (v67: the pause for story, or the talk box, switched off meanwhile: the words go by, the game goes on)
     this.t += dt; if (C) C.yaw += C.turn * dt;
     if (s.run) s.run(dt, this.t);
     if (!this.said && this.t > (s.beat || 1.1)) { this.said = 1; this.go(); return; }
@@ -55,30 +58,47 @@ export class Meet {
   // ------------------------------------------------------------ the camera
   // q: how far round from behind Purr the picture of both is taken, the first way that is free of walls and houses
   side() {
-    const G = this.G, s = this.on, o = s.o, p = G.purr, ly = p.layer, see = (x, z, a) => G.sight.see(x, z, a.x, a.z, ly);
+    const s = this.on, o = s.o, p = this.G.purr;
     this.a = atan2(p.x - o.x, p.z - o.z);
-    for (const q of s.lens || [1.15, -1.15, 0.8, -0.8, 1.5, -1.5, 0.5, -0.5]) {
-      this.q = q; const [m] = this.two(), b = this.a + q, x = (p.x + o.x) / 2 + sin(b) * m, z = (p.z + o.z) / 2 + cos(b) * m;
-      if (!G.sight.solid(x, z, ly) && see(x, z, p) && see(x, z, o)) return;
+    this.lone = 0;
+    // (v67: on a phone held upright more from behind him, so that it needn't be taken from across the street)
+    for (const q of [...(s.lens || (this.G.R.w < this.G.R.h ? [0.4, -0.4, 0.6, -0.6] : [])), 1.15, -1.15, 0.8, -0.8, 1.5, -1.5, 0.5, -0.5, 2, -2]) {
+      this.q = q; const m = this.two()[0] * cos(PITCH), b = this.a + q, x = (p.x + o.x) / 2 + sin(b) * m, z = (p.z + o.z) / 2 + cos(b) * m;
+      if (this.sees(x, z, p, 1) && this.sees(x, z, o, 1)) return;
     }
-    this.q = 0.32;
+    this.q = 0.32; this.lone = 1; // (v67: no room for a picture of both: it begins with the one he meets)
   }
   // how far away the picture of both has to be taken, and how high it looks
   two() {
     const R = this.G.R, s = this.on, p = this.G.purr, D = dist(p.x, p.z, s.o.x, s.o.z) / 2, up = R.w < R.h, v = tan(((up ? 46 : 34) * PI) / 360), w = v * (R.w / R.h) * 0.86, S = D * abs(sin(this.q)), K = D * cos(this.q), H = (s.o.y || 0) + s.h, T = tan(atan(0.62 * v) - PITCH);
-    // (both heads under the upper bar, and of Purr as much as the talk box leaves)
-    for (let m = max((S + 0.6) / w + K, (S + (s.r || 0.5)) / w - K); ; m *= 1.06) { const f = cos(PITCH) * m, y = max(H - (f + K) * T, 1.2 - (f - K) * T); if (m > 16 || tan(atan((0.4 - y) / (f - K)) + PITCH) > v * (up ? -0.24 : -0.36)) return [m, y - sin(PITCH) * m]; }
+    // (both heads under the upper bar, and of Purr as much as the talk box leaves; v67: never lower than his eyes, or on an upright phone the camera sank into the ground)
+    for (let m = max((S + 0.6) / w + K, (S + (s.r || 0.5)) / w - K); ; m *= 1.06) { const f = cos(PITCH) * m, y = max(H - (f + K) * T, 1.2 - (f - K) * T, 0.9); if (m > 16 || tan(atan((0.4 - y) / (f - K)) + PITCH) > v * (up ? -0.24 : -0.36)) return [m, y - sin(PITCH) * m]; }
   }
   // k: 0 both, 1 whom he meets, 2 Purr, 3 all of what he sees
   view(k) {
-    const s = this.on, o = s.o, p = this.G.purr, a = this.a, g = this.q < 0 ? -1 : 1, y = o.y || 0; this.k = k;
+    const s = this.on, o = s.o, p = this.G.purr, a = this.a, g = this.q < 0 ? -1 : 1, y = o.y || 0; if (!k && this.lone) k = 1; this.k = k;
     if (!k) { const [m, h] = this.two(); this.shot((p.x + o.x) / 2, (p.z + o.z) / 2, h, a + this.q, PITCH, m); }
-    else if (k === 1) this.near(o.x, o.z, y + s.h * 0.76, a + g * 0.4, s.up ? -0.06 : 0.04, s.h * 0.6);
-    else if (k === 2) this.near(p.x, p.z, 0.66, a + PI - g * (s.lim ? 0.28 : 0.5), 0.1, 1.3, s.lim);
-    else this.near(o.x, o.z, y + s.h * 0.5, a + g * 0.35, 0.16, s.h * 1.7);
+    else if (k === 1) this.near(o.x, o.z, y + s.h * 0.76, a, g * 0.4, s.up ? -0.06 : 0.04, s.h * 0.6, s.close);
+    else if (k === 2) this.near(p.x, p.z, 0.66, a + PI, -g * (s.lim ? 0.28 : 0.5), 0.1, 1.3, s.lim);
+    else this.near(o.x, o.z, y + s.h * 0.5, a, g * 0.35, 0.16, s.h * 1.7);
   }
-  near(x, z, y, yaw, pitch, h, lim) { // (lim: no further off than that, with a wider lens)
-    const R = this.G.R, up = R.w < R.h, k = up ? 0.5 : 0.6, m = min(lim || 99, h / (2 * tan(((up ? 46 : 34) * PI) / 360) * k)), v = h / (2 * m * k); this.shot(x, z, y - v * m * (up ? 0.26 : 0.15), yaw, pitch, m, (atan(v) * 360) / PI);
+  // (v67) a camera at (X, Z) has a clear view of a: it stands in no car, clear of every wall (and of a house's steel before it), and there is
+  // nothing between them (nor, low, a snow bank). (Through the bars of a cell one looks on purpose.)
+  sees(X, Z, a, low) {
+    const G = this.G, S = G.sight, l = G.purr.layer, up = l === 'surface';
+    return this.on.bars || ![0, 1, 2, 3, 4].some((i) => S.solid(X + (up ? [0, 0.7, -0.7, 0, 0][i] : 0), Z + (up ? [0, 0, 0, 0.7, -0.7][i] : 0), l)) && S.see(a.x, a.z, X, Z, l) &&
+      !(__XMAS__ && low && up && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].some((i) => G.winter.bank(X + (a.x - X) * i * 0.09, Z + (a.z - Z) * i * 0.09) > 0.3));
+  }
+  // b: the way to who he talks to, d: how far off that way it is taken. (v67: with something in the way there, from the other side or from
+  // nearer: in the back gardens the camera could stand inside a house. Behind the plough's bank: from higher up, over it.) lim: no further
+  // off than that, with a wider lens (s.close: the same for the one he meets, so that no bar is right before the camera)
+  near(x, z, y, b, d, pitch, h, lim) {
+    const R = this.G.R, up = R.w < R.h, k = up ? 0.5 : 0.6, m0 = min(lim || 99, h / (2 * tan(((up ? 46 : 34) * PI) / 360) * k)); let m = m0, yaw = b + d;
+    for (let i = 0; i < 36; i++) {
+      const n = m0 * (h > 1.4 ? [1, 0.85, 0.7] : [1, 0.62, 0.4])[((i / 6) | 0) % 3], w = b + d * [1, -1, 0.1, 2.2, -2.2, 3.4][i % 6];
+      if (this.sees(x + sin(w) * n, z + cos(w) * n, { x, z }, i < 18)) { m = n; yaw = w; if (i > 17) pitch = 0.45; break; }
+    }
+    const v = h / (2 * m * k); this.shot(x, z, y - v * m * (up ? 0.26 : 0.15), yaw, pitch, m, (atan(v) * 360) / PI);
   }
   shot(x, z, y, yaw, pitch, m, f) { const R = this.G.R; this.G.end.lens(f || (R.w < R.h ? 46 : 34)); R.cinematic = { x, z, y, m, pitch, yaw, turn: this.q < 0 ? 0.012 : -0.012 }; R.follow(0, 0, 0, true); }
   // small rats that stopped in mid-bite, or right before the camera, are left out of the picture (rats.js)
@@ -138,19 +158,45 @@ export class Meet {
   // ------------------------------------------------------------ rats, and whoever they keep below
   // One of the big ones has come up to him (royals.js): it rears up before him, and has a clear place to do it
   rat(b, end) {
-    const G = this.G, p = G.purr, L = G.royals.L(b), R = G.royals.bodyR(b), ok = (x, z) => L.free(x, z, R) && G.sight.see(p.x, p.z, x, z, b.layer, false), d = dist(p.x, p.z, b.x, b.z);
-    let at = d > 4 && d < 6 && ok(b.x, b.z) ? [b.x, b.z] : null;
-    for (const r of [5.2, 6.2, 4.2, 7.4]) { let s0 = 1e9; if (at) break; for (let i = 0; i < 24; i++) { const x = p.x + sin(i * 0.2618) * r, z = p.z + cos(i * 0.2618) * r, s = dist2(x, z, b.x, b.z); if (s < s0 && ok(x, z)) { s0 = s; at = [x, z]; } } }
-    const o = { x: at ? at[0] : b.x, z: at ? at[1] : b.z, y: 0 }, h = b.m.root.scale.x * (b.kind === 'king' ? 2.5 : 2.3);
+    const G = this.G, p = G.purr, L = G.royals.L(b), R = G.royals.bodyR(b), ok = (x, z, c) => L.free(x, z, R + c * 0.4) && L.free(x + (p.x - x) * 0.2 * c, z + (p.z - z) * 0.2 * c, R) && G.sight.see(p.x, p.z, x, z, b.layer, false) && !Object.values(G.royals.bosses).some((q) => q !== b && q.state === 'fight' && q.layer === b.layer && dist2(q.x, q.z, x, z) < 6), d = dist(p.x, p.z, b.x, b.z);
+    // (v67: with room round it and before it, if there is such a place: its head went through a house's steel; and none of the others in the same spot)
+    let at = d > 4 && d < 6 && ok(b.x, b.z, 1) ? [b.x, b.z] : null;
+    for (const [r, c] of [[5.2, 1], [6.2, 1], [4.2, 1], [7.4, 1], [5.2, 0], [6.2, 0], [4.2, 0], [7.4, 0]]) { let s0 = 1e9; if (at) break; for (let i = 0; i < 24; i++) { const x = p.x + sin(i * 0.2618) * r, z = p.z + cos(i * 0.2618) * r, s = dist2(x, z, b.x, b.z); if (s < s0 && ok(x, z, c)) { s0 = s; at = [x, z]; } } }
+    const o = { x: at ? at[0] : b.x, z: at ? at[1] : b.z, y: 0 }, h = b.m.root.scale.x * (b.kind === 'king' ? 2.5 : b.child ? 2.8 : 2.3); // (v67: his daughters stand taller than their mother for their size: Arata's head was cut off)
     if (!this.begin({ o, h, r: h * 0.45, up: 1, after: 1, beat: 1.4, say: (q) => G.story.run(b.codes.arrive, { ...q, by: b }), end,
       run: (dt) => { b.yaw += angDiff(b.yaw, atan2(p.x - b.x, p.z - b.z)) * min(1, dt * 7); b.u += (1 - b.u) * min(1, dt * 4); } })) return false;
     if (!this.on) return true;
     G.royals.endAct(b); b.hop = null; b.x = o.x; b.z = o.z; b.yaw = atan2(p.x - b.x, p.z - b.z); b.up = true; b.upT = 2.5; G.S.growl(); return true;
   }
-  // the cats' cell or Peer's (prison.js): one of them has come up to the bars
+  // where Purr stands before a cell, and how far from its bars
+  before(c) { const G = this.G, P = G.prison, out = [2.6, 2.4, 2.2, 2].find((d) => { const q = P.at(c, -d, 0.2); return G.sew.free(q[0], q[1], 0.3) && !G.sew.inCanal(q[0], q[1]); }) || 1.8; return [P.at(c, -out, 0.2), out]; }
+  // the cats' cell (prison.js): one of them has come up to the bars; Peer's: below
   cell(c, id) {
-    const G = this.G, P = G.prison, peer = id === 'cell', a = peer ? P.peer : P.cats.find((q) => q.cell === c), [x, z] = P.at(c, peer ? 1.05 : 0.85, 0), out = [2.6, 2.4, 2.2, 2].find((d) => { const q = P.at(c, -d, 0.2); return G.sew.free(q[0], q[1], 0.3) && !G.sew.inCanal(q[0], q[1]); }) || 1.8;
-    return this.begin({ o: { x, z, y: 0 }, h: peer ? 1.02 : 0.52, r: 0.4, beat: 1.2, lim: out - 0.45, lens: [0.75, -0.75, 1.1, -1.1, 0.4, -0.4], at: P.at(c, -out, 0.2), say: (o) => G.story.talk(id, o),
-      run: (dt) => { Object.assign(a, { x, z, path: null }); if (peer) a.yaw += angDiff(a.yaw, atan2(G.purr.x - x, G.purr.z - z)) * min(1, dt * 5); else { a.mode = 'sit'; a.wait = 2; a.yaw = atan2(G.purr.x - x, G.purr.z - z); } } });
+    if (id === 'cell') return this.rack(c);
+    const G = this.G, P = G.prison, a = P.cats.find((q) => q.cell === c), [x, z] = P.at(c, 0.85, 0), [at, out] = this.before(c);
+    return this.begin({ o: { x, z, y: 0 }, h: 0.52, r: 0.4, beat: 1.2, lim: out - 0.45, lens: [0.32], bars: 1, at, say: (o) => G.story.talk(id, o),
+      run: () => { Object.assign(a, { x, z, path: null }); a.mode = 'sit'; a.wait = 2; a.yaw = atan2(G.purr.x - x, G.purr.z - z); } });
+  }
+  // (v68, the owner, 26 December) Peer and his friends in their locks (cell.js): the Gnawer hits two of them; Peer speaks; Purr answers, and shoots
+  // the Gnawer and the five locks through the bars; Peer comes to the bars, and they go on talking. Tapped through or skipped: it has happened all the same
+  rack(c) {
+    const G = this.G, P = G.prison, R = P.racks, C = G.combat, p = G.purr, [at, out] = this.before(c), o = { x: HELD[0], z: WALL + OFF, y: 0 }, up = G.R.w < G.R.h ? 1 : 0, mid = (HELD[1] + HELD[4]) / 2;
+    const aim = (x, y, z) => { const k = Object.keys(G.purrM.guns).find((q) => G.purrM.guns[q].visible) || 'kibble', [gx, gz, gy] = C.gunAt(k); p.lastShotT = G.time; p.aimA = atan2(x - gx, z - gz); for (const [w, col] of [[0.075, 0x46d8ff], [0.028, 0xe8fbff]]) C.beams.push({ x0: gx, y0: gy ?? 0.5, z0: gz, x1: x, y1: y, z1: z, t: 0.16, T: 0.16, c: col, w, layer: 'sewer' }); C.glow(gx, gy ?? 0.5, gz, 0x9fe8ff, 0.5, 'sewer'); G.S.laser(); };
+    let q = -1, n = 0, cut = 0, was = '', seen = 0;
+    const free = (now) => { if (n < 9) { n = 9; P.release(now); } };
+    return this.begin({ o, h: 0.86, r: 0.4, beat: 3.4, lim: out - 0.45, lens: [0.32], bars: 1, at, say: (w) => G.story.talk('cell', w), end: () => free(seen),
+      open: () => { seen = 1; for (const a of [...P.all, R.thug]) if (!(a.m || a).ready) while (!royalJobs(1e9)); Object.assign(R.b, { t: 1.35, wait: 0.3, n: 0 }); this.shot(mid + 0.25 - up * 0.2, WALL + 0.55, 0.5, 0.3, 0.1, 5.3 - up * 2); },
+      run: (dt, t) => {
+        const u = G.ui.cur, code = (u && u.tk === 'meet' && u.code) || was; C.moveFx(dt);
+        if (!cut && t > 1.75) { cut = 1; this.shot(mid - 0.1, WALL + 0.5, 0.44, -0.75, 0.1, 2.15 + up * 0.75); }
+        if (code !== was) { was = code; if (code === 'X-05') R.stop = 1; else if (code === 'X-06') { q = 0; cut = 2; p.yaw = atan2(mid - p.x, WALL - p.z); } else { q = -1; free(1); this.on.close = 1.3; o.x = P.peer.x; o.z = P.peer.z; p.yaw = atan2(o.x - p.x, o.z - p.z); this.side(); this.k = -1; } }
+        if (q < 0) return;
+        q += dt;
+        if (cut === 2 && q > 1) { cut = 3; this.shot(-80.2, -40.3, 0.2, 0.24, 0.17, 7.4 + up * 1.2); } else if (cut === 3 && q > 4.3) { cut = 4; p.yaw = atan2(P.peer.x - p.x, P.peer.z - p.z); this.view(2); }
+        // the Gnawer first, then the locks, one after the other
+        if (n === 0 && q > 1.4) { n = 1; aim(R.b.x, 0.45, R.b.z); R.kill(); }
+        if (n > 0 && n < 6 && q > 2 + (n - 1) * 0.2) { const i = [4, 1, 3, 2, 0][n++ - 1]; aim(HELD[i], 0.55, WALL + OFF); R.open(i); }
+        if (n === 6 && q > 3.1) free();
+      } });
   }
 }

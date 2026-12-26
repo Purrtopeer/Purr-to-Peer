@@ -94,7 +94,7 @@ export class LastStand {
 
   // ------------------------------------------------------------ the fight
   start() {
-    const G = this.G; this.on = this.calm = 1; this.t = 0; this.k0 = G.st.kills; for (const h of G.houses) h.hum = h.mute = false; G.hum.mask = null; G.hum.v++; this.arm(); G.purr.hp = G.purr.maxHp; G.purr.zoomCharge = 100;
+    const G = this.G; this.on = this.calm = 1; this.t = 0; this.k0 = G.st.kills; for (const h of G.houses) h.hum = h.mute = false; G.hum.mask = null; G.hum.v++; this.arm(); G.purr.hp = G.purr.maxHp; G.zoomUp(1);
   }
   arm() { const U = this.G.up, w = (this.arms ||= U.weapons); U.weapons = { ...w }; for (const k of ['kibble', 'laser', 'hairball', 'fishbone', 'static', 'shuriken']) U.weapons[k] = max(w[k] || 0, 3); } // "Lock and load all weapons"
 

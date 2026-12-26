@@ -22,7 +22,7 @@ const P = Math.PI;
 const tube = (pts, r, seg = 16, rs = 6) => new TubeGeometry(new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), seg, r, rs, false);
 
 export { makePurr, posePurr, FURSH } from './purr.js';
-export { headsetGeo, keyHalfGeo, ratGeometry, ratGlowGeometry, ratEyesGeometry, jammerDishGeometry, ratGearGeometry, ratMaterial, catPack, catReady, prisonersFirst, makePeer, peerReady, mouseMeshes, mouseMaterial, mouseEyeMaterial } from './creatures.js';
+export { headsetGeo, keyHalfGeo, ratGeometry, ratGlowGeometry, ratEyesGeometry, jammerDishGeometry, ratGearGeometry, ratMaterial, catPack, catReady, prisonersFirst, mouseMeshes, mouseMaterial, mouseEyeMaterial } from './creatures.js';
 
 // ================================================================= NODES (v51: one per house, on its front wall)
 // A weatherproof radio box beside the corner downpipe: a small solar panel on top, a stub antenna on a side bracket,

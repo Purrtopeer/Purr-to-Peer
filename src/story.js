@@ -316,18 +316,18 @@ J-172 THAT-A-MEOOW!
 add(`
 J-17 Here we go, Mesh. Wish me luck, the signal is gonna be messy down here.
 X-01 Fluff
-X-02 Xeti
+X-02 Firewall
 X-03 Finally, one of the new cats came for us! Watch out for the big rats. The big ones have the keys. Be careful!
 X-04 Hey there, buddy! Hang on, no worries, they're no match for my claws!
-X-05 Yoo, mighty cat! Good to see someone smashing those filthy vermin! You have to steal the keys from the big rats, and we'll help you. They're too strong!
-X-06 I know, right? You should say mightiest cat! Why would I trust you though? You're a rat like them! Ooh, you have the same rat insignia as the old devices! Why did they lock you up?
+X-05 Free us, cat, we will help you get rid of these filthy vermin! You have to steal the keys from the big rats. They're too strong and a lot bigger trouble is on the way!
+X-06 Why would I trust you? You're a rat like them! Ooh, you have the same rat insignia as the old devices! Why did they lock you up?
 X-07 We built those with Professor Humbleton Degrity and the Open Source Foundation after they enhanced us…
 X-26 You, at OSF? Stop lying!
-X-27 No lies, cat. We were the first enhanced ones. Us five are the only survivors out of 100 who got stolen by RattleCo. Led by Horss Alt Ypocrio, they weaponized new rats, and he genetically engineered himself and a few other humans, and that is how they made these abominations that infested the planet.¶We're the only survivors of the first enhanced batch that was able to communicate and live in peace and collaboration with humans.
+X-27 No lies, cat. We were the first enhanced ones. Us five are the only survivors out of 100 who got stolen by RattleCo. Led by Horss Alt Ypocrio, they weaponized new rats, and he genetically engineered himself and a few other humans, and that is how they made these abominations that infested the planet. We're the only survivors of the first enhanced batch that was able to communicate and live in peace and collaboration with humans.
 X-28 Never heard this before, I thought everyone there got eaten by rats…
-X-29 No, all the companies' employees and all the Elmville people got used for experiments of cyber engineering and genetic mutations, or got turned into slaves along with those who got captured after the war began. It's not rats who started this, it was the greed and evil of Horss Alt Ypocrio.
+X-29 No, all the companies' employees and all the Elmville people got used for experiments, cyber engineering and genetic mutations, or got turned into slaves along with those who got captured after the war began, few escaped. It's not rats who started this, it was the greed and evil of Horss Alt Ypocrio.
 X-30 I will find out the truth, rat. You better not lie to me!
-X-31 Better find it fast, cat, 'cause those rats will have a lot more power soon, and you won't be able to stop that. Go fast, we can't say more now.
+X-31 Better find it fast, cat, 'cause those rats will have a lot more power soon, and you won't be able to stop that!
 `);
 // the finale; Purr falls; the town is lost
 add(`
@@ -353,13 +353,12 @@ X-11 Thanks, Purr, that would be great. Whenever you need us, we're ready to hel
 X-12 You opened it! I thought you didn't trust rats.
 X-13 I don't. Mind the step, it's slippery.¶Mesh, put doc on the line.
 X-33 Doc is on the line.
-X-34 What is the name of your first caretaker at OSF, rat? What did you eat there? Tell me something only that caretaker would know. Why would we trust you?
-X-35 The doc's name was Theo Novac. He used to bring us homemade steak with grated cheese and rice, and every day a peanut butter chocolate dessert, because we helped him cure his wife of her lung disease…
-X-36 He made us feel more than experiments all the time… Well, everyone there treated us right, but doc Theo made us feel equal to humans and called us friends when no one was around. We actually tracked you here, doc, so we know it is you. We didn't know where else to go and how to offer the best help. We stood no chance to fight Horss and RattleCo on our own… We barely made it and got tracked by this dirty rat clan. More will come after us…
-X-37 Glad to hear you are alive, Peer! We have to get to work ASAP, bring them in, Purr!
-X-14 They hate rats up there. What do we tell them?
-X-15 That we're with the cat?
-X-16 Don't tell them anything. Just walk next to me.
+X-34 What is the name of your first doctor at OSF, rat? Why would we trust you?
+X-35 Degrity… Humbleton Degrity. It's us, thick skull, look at us!
+X-36 We tracked you here, doc, we know it is you. We stood no chance to fight Horss and RattleCo on our own… We barely made it out and got tracked by this dirty rat clan a few weeks ago. More will come after us… We have to hurry and move, we're too few to stand up against what they sent!
+X-37 It's them, Purr, they're just like you… and they knew Professor Degrity. No one knew about their involvement in the Mesh OS program besides me and Degrity. We have to get to work ASAP, bring them in!
+X-14 About time, cat, otherwise I would have made you…
+X-15 Ooh, now you got a voice? Cool down, meathead.
 X-17 Got {n} of your headsets back. Some idiots were wearing them.
 X-18 That's ours. That's ours too. But this little piece here… we never built that.
 X-38 Puuurr, Puurr, fast, help, rats are here…
@@ -367,6 +366,12 @@ X-39 Whaat? Fast, let's go up! What is happening, Mesh, how did this escape you?
 X-40 That is all I got too. His house was cut out somehow, there was no alarm from the node.
 X-19 All of you, go to my van. Mesh, open it and unlock the armory for them. Peer, take this and go guard Theo's house, the rest will join you there.
 X-41 The van is on its way here. They just have to get out and arm themselves, it will take them to Theo's house.
+X-42 Ping, Buffer, Firewall, Toast… No one else knows these names and besides, why would we have been locked up here? The cat saw the other rats torture us…
+X-43 They're still rats until they prove themselves to me. I can't trust them, doc, but if you do, I will do as you say.
+X-44 Bring it on anytime, vermin!
+X-45 Friends, cut it out, there is no time.
+X-46 No worries, doc.
+X-47 We're on our way now.
 `);
 // the end, up in the street
 add(`
@@ -383,7 +388,7 @@ if (!__XMAS__) {
   LINES['J-45'] = 'Nice little town. Knitted curtains and tank armor walls…';
   LINES['J-168'] = 'Get ready, Mesh. Aim and shoot at anything that is scritching, screeching or trying to touch my sensitive ears!';
 }
-// (v58) The talks: who says which line, in order. No mark: Purr; * the Mesh; ~ Peer; ^ the cat; + the other good rat; (v60) = Theo Novac;
+// (v58) The talks: who says which line, in order. No mark: Purr; * the Mesh; ~ Peer; ^ the cat; + the other good rat; (v68) & three at once; (v60) = Theo Novac;
 // % Bom Tuinn; @ whoever it is told with (o.by: a Royal, or a neighbor)
 export const TALKS = {
   van: 'J-23 *J-24 J-25 *J-26 J-27 *J-28 J-29 *J-30 J-134 *J-135 J-136 J-03', day1: '*D-05', alva: '@R-02 J-04',
@@ -401,7 +406,7 @@ export const TALKS = {
   home10: '*J-77 J-78 *J-79 J-80', home20: '*J-81 J-82 *J-83', home28: '*J-84 J-85 *J-86 J-181 *J-182',
   below: '*J-102 J-20', fell: '*J-103 J-21 *J-104', lost: '*J-105 J-106',
   cats: '^X-03 X-04', cell: '~X-05 X-06 ~X-07 X-26 ~X-27 X-28 ~X-29 X-30 ~X-31',
-  open: '*X-20 X-21 *X-22 X-08', fluff: '^X-09 *X-23 X-32 X-10 ^X-11', peer: '~X-12 X-13', doc: '*X-33 =X-34 ~X-35 ~X-36 =X-37', xeti: '+X-14 ~X-15 X-16',
+  open: '*X-20 X-21 *X-22 X-08', fluff: '^X-09 *X-23 X-32 X-10 ^X-11', peer: '~X-12 X-13', doc: '*X-33 =X-34 ~X-35 ~X-42 ~X-36 =X-37 X-43', xeti: '+X-14 ~X-15 X-44 =X-45 &X-46 X-47',
   back: 'X-17 ~X-18', help: '%X-38 X-39 *X-40 X-19 *X-41', end: '*J-107 J-22 *J-187 J-188', attack: '*J-110 J-189',
 };
 export const line = (code) => LINES[code] || '';
@@ -409,14 +414,15 @@ export const PURR_COL = '#ff8a3d';
 // (v58) the Mesh, Purr's partner, in the talks (what it tells him as a system comes as MESH OS)
 export const MESH = { n: 'MESH', c: '#4fe3ff', s: 'net' };
 // the other speakers in the cells and the rescue: Peer, the cat who speaks for the cats (named by X-01) and the good
-// rat who speaks besides Peer (X-02)
+// rat who speaks besides Peer (X-02: Firewall)
 export const PEER = { n: 'PEER', c: '#5aa9ff', s: 'peer' };
 export const CAT = () => ({ n: line('X-01') || 'CAT', c: '#e8a93a', s: 'cat' });
 export const GRAT = () => ({ n: line('X-02') || 'GOOD RAT', c: '#5cc46b', s: 'grat' });
+export const TRIO = { n: 'TOAST · PEER · PURR', c: '#5aa9ff', s: 'peer' }; // (v68: X-46, three of them at once)
 // (v60) the two inventors, and any other neighbor who talks with him
 export const THEO = { n: 'THEO NOVAC', c: '#ffd24a', s: 'folk' }, BOM = { n: 'BOM TUINN', c: '#ffd24a', s: 'folk' };
 export const folk = (n) => ({ n, c: '#ffd24a', s: 'folk' });
-const WHO = (m) => ({ '*': MESH, '~': PEER, '^': CAT(), '+': GRAT(), '=': THEO, '%': BOM }[m]);
+const WHO = (m) => ({ '*': MESH, '~': PEER, '^': CAT(), '+': GRAT(), '=': THEO, '%': BOM, '&': TRIO }[m]);
 
 // a child's codes: children 1 to 4 have name, arrival (child, Purr, child; the Mesh has a word at the third's), back again, hurt, last
 // words, Purr's answer (G-01 to G-32, eight each); child 5 the same without "back again" (G-33 to G-39)

@@ -223,7 +223,7 @@ export class Game {
     if (this.R.pow) this.R.pow.fill(0);
     // items
     for (const list of Object.values(this.items)) { for (const it of list) this.freeItem(it); list.length = 0; }
-    this.rats.reset(); this.evs.reset(); this.combat.reset(); this.arsenal.reset(); this.royals.reset(); this.gates.reset(); this.prison.reset(); this.end.reset(); this.nests.reset(); this.tower.reset(); this.gifts.reset(); this.meet.reset(); this.up.reset();
+    this.rats.reset(); this.evs.reset(); this.combat.reset(); this.arsenal.reset(); this.royals.reset(); this.gates.reset(); this.end.reset(); this.prison.reset(); this.nests.reset(); this.tower.reset(); this.gifts.reset(); this.meet.reset(); this.up.reset();
     if (this.weather) this.weather.amt = 0;
     if (__XMAS__) this.winter.reset();
     this.incidents = [];
@@ -559,7 +559,7 @@ export class Game {
     const from = p.layer;
     const tgt = to === 'sewer' ? this.ladders[idx] : this.grates[idx];
     p.x = tgt.x; p.z = to === 'surface' ? tgt.z + (tgt.z < 0 ? (tgt.z < -34 ? -1.2 : 1.2) : (tgt.z > 34 ? 1.2 : -1.2)) : tgt.z;
-    p.layer = to; this.freePurr(); p.iframe = 0.8;
+    p.layer = to; this.freePurr(); p.iframe = 0.8; this.layer(to).unstick(p, p.r); // (v67: clear of a car parked right beside the grate)
     if (to === 'sewer') this.story.tell('J-17');
     if (__XMAS__ && to === 'surface') this.winter.upBlast(this.grates[idx]); // (snow on the grate: his laser melts it from below)
     this.st.layer = to;

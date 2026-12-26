@@ -133,6 +133,7 @@ svg.ic { width: 14px; height: 14px; fill: currentColor; flex: none; }
 #bossbar { position: absolute; left: 50%; transform: translateX(-50%); top: 84px; width: min(420px, 70vw); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 @media (max-width: 759px), (max-aspect-ratio: 1/1) { #bossbar { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); width: calc(100% - 190px); left: 8px; transform: none; } }
 #bossbar.many { display: grid; grid-template-columns: 1fr 1fr; width: min(640px, 80vw); } /* (v51) three or four of the King's children: two columns */
+@media (min-width: 760px) and (max-width: 1159px) and (min-aspect-ratio: 1/1) { #bossbar { width: min(420px, 100vw - 396px); } #bossbar.many { width: min(640px, 100vw - 396px); } } /* (v67) they end before the radar */
 #bossbar .bb { background: #1a0810e8; border: 1.5px solid #ff3366bb; border-radius: 8px; padding: 3px 7px; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #ffc0cc; box-shadow: 0 0 10px #ff336644; }
 #bossbar .bb .bar { position: relative; height: 7px; background: #331018; border-radius: 3px; overflow: hidden; margin-top: 2px; }
 #bossbar .bb .bar b { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ffffffa8; }
