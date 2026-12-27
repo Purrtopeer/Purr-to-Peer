@@ -203,8 +203,13 @@ function tick(dt) {
   if (G.meet.on || (ui.storyHold && G.opening)) G.still(dt); // (v58: in the opening Purr breathes and the snow falls; v62: a scene goes on by itself)
   else if (!ui.storyHold) G.update(dt * G.end.slow); // (v51, 21 Dec, add-on 3) the fight waits while a story line holds; (v60) slow motion at the very end
 }
+// (v72) An error in a frame is caught here, with its place in the code: where the game's file counts as somebody else's (the 1MB site's
+// frame), the page itself would only be told "Script error." The next frame comes all the same.
 function frame(now) {
   requestAnimationFrame(frame);
+  try { beat(now); } catch (e) { console.error(e); E.note(e); }
+}
+function beat(now) {
   if (halted) { last = now; return; }
   let dt = (now - last) / 1000;
   last = now;

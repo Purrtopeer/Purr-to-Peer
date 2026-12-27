@@ -288,9 +288,29 @@ const xmasHtml = () => ({
   transformIndexHtml: (html) => (XMAS ? html.replace('<title>Purr-to-Peer</title>', '<title>Purr-to-Peer Christmas Edition</title>').replaceAll('MESH OS · CHEDDARFORD', 'CHRISTMAS IN CHEDDARFORD') : html).replace(/\n[ \t]+/g, '\n'),
 });
 
+// (v72) The game also starts when index.html is opened by a double click. A browser lets a page from the disk load a plain script and a
+// plain style sheet, but no module and nothing marked crossorigin (Vite writes both), so all one saw was the bare page. The program needs
+// neither: it is one file without imports, wrapped in a function in strict mode, as a module would be.
+const plainTags = () => ({
+  name: 'plain-tags', enforce: 'post',
+  transformIndexHtml: { order: 'post', handler(html, ctx) {
+    if (!ctx.bundle) return html; // (the dev server serves modules)
+    const h = html.replace('<script type="module" crossorigin src=', '<script defer src=').replace('<link rel="stylesheet" crossorigin href=', '<link rel="stylesheet" href=');
+    if (h.length !== html.length - 32 || /crossorigin|type="module"/.test(h)) throw new Error('plain-tags: the two tags are not as they were');
+    return h;
+  } },
+  generateBundle(_, bundle) {
+    for (const c of Object.values(bundle)) {
+      if (c.type !== 'chunk') continue;
+      if (c.imports.length || c.exports.length || /\bimport\s*[.(]/.test(c.code)) this.error('plain-tags: this program needs to be a module');
+      c.code = `(()=>{"use strict";${c.code.trim()}})()`;
+    }
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [trimThree(), stripNamespaceUrl(), pruneUnused(), squeezeGlsl(), shortMath(), sayInclude(), constToLet(), realNewlines(), shortNames(), wordList(), saidOnce(), xmasHtml(), minifyErrScript()],
+  plugins: [trimThree(), stripNamespaceUrl(), pruneUnused(), squeezeGlsl(), shortMath(), sayInclude(), constToLet(), realNewlines(), shortNames(), wordList(), saidOnce(), xmasHtml(), minifyErrScript(), plainTags()],
   define: { __XMAS__: JSON.stringify(XMAS) },
   build: {
     outDir: XMAS ? 'dist-xmas' : 'dist',

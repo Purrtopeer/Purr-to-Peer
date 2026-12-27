@@ -38,7 +38,7 @@ npm run build:xmas   # builds the game into dist-xmas/
 npm run size:xmas    # checks the size and the challenge rules
 ```
 
-The finished game is in `docs/`. Spoiler warning: the whole story is in the code.
+The finished game is in `docs/`: open `docs/index.html` in a browser, a double click is enough. Spoiler warning: the whole story is in the code.
 
 ## Made with AI
 
