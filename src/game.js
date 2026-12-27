@@ -15,7 +15,7 @@ import { bare } from './geo.js';
 import { Inst } from './render.js';
 
 import { Rats } from './rats.js';
-import { EVs, PORCH } from './evs.js';
+import { EVs, PORCH, CAR } from './evs.js';
 import { Meet } from './meet.js';
 import { Combat } from './combat.js';
 import { Royals } from './royals.js';
@@ -559,7 +559,7 @@ export class Game {
     const from = p.layer;
     const tgt = to === 'sewer' ? this.ladders[idx] : this.grates[idx];
     p.x = tgt.x; p.z = to === 'surface' ? tgt.z + (tgt.z < 0 ? (tgt.z < -34 ? -1.2 : 1.2) : (tgt.z > 34 ? 1.2 : -1.2)) : tgt.z;
-    p.layer = to; this.freePurr(); p.iframe = 0.8; this.layer(to).unstick(p, p.r); // (v67: clear of a car parked right beside the grate)
+    p.layer = to; this.freePurr(); p.iframe = 0.8; this.layer(to).unstick(p, p.r); if (to === 'surface') this.evs.keep(p, CAR, p.r); // (v67: clear of a car parked right beside the grate; v69: or one just driving by)
     if (to === 'sewer') this.story.tell('J-17');
     if (__XMAS__ && to === 'surface') this.winter.upBlast(this.grates[idx]); // (snow on the grate: his laser melts it from below)
     this.st.layer = to;
@@ -811,19 +811,25 @@ export class Game {
   // them. Where one stands too close to a wall to pass between, he has to go round the other side (the wall used to win: he
   // clipped through the bin), and on foot he does so by himself; at a low frame rate he can't jump through a thin one.
   // air: in the middle of a leap, only the tall ones (lamp posts, columns, signs) are in his way.
+  // (v69) What drives on the street is solid too, on foot and in a leap (evs.js road and hit): he slides along it. (v70) So are people on foot (afoot).
+  // (v71) So are the porches' railings, unless he is above them in a leap.
   walk(dx, dz, dt, go, air) {
     const p = this.purr, L = this.layer(p.layer), len = hyp(dx, dz), n = Math.ceil(len / 0.12) || 1, near = [];
-    const add = (x, z, R) => { if (hyp(p.x - x, p.z - z) < R + len * 2 + 3) near.push([x, z, R]); };
-    const in1 = (gap, x = p.x, z = p.z) => near.some((q) => hyp(x - q[0], z - q[1]) < q[2] - gap);
+    const add = (x, z, R, w) => { if (hyp(p.x - x, p.z - z) < R + len * 2 + 3) near.push([x, z, R, w]); };
+    const top = p.layer === 'surface', road = top ? this.evs.road(p.x, p.z, 9, air && p.py > 0.7) : [], car = (gap, x = p.x, z = p.z) => road.length && this.evs.hit(x, z, CAR - gap, road);
+    const in1 = (gap, x = p.x, z = p.z) => near.some((q) => hyp(x - q[0], z - q[1]) < q[2] - gap) || car(gap, x, z);
     const into = (x, z, o) => near.find((q) => (q[0] !== o.x || q[1] !== o.z) && hyp(x - q[0], z - q[1]) < q[2] - 0.01);
-    if (p.layer === 'surface') {
-      for (const q of this.solid || (this.solid = [...this.evs.obst.map((q) => [q[0], q[1], q[3], q[4]]), ...SOLID])) if (!air || q[3]) add(...q);
+    if (top) {
+      for (const q of this.solid || (this.solid = [...this.evs.obst.map((q) => [q[0], q[1], q[3], q[4]]), ...SOLID])) if (!air || q[3]) add(q[0], q[1], q[2]);
       if (!air) for (const o of this.nests.live()) add(o.x, o.z, 1.5);
+      for (const q of this.evs.afoot()) add(...q); // (v70: people on foot, and the grocer's robots, in a leap too)
     } else if (!air) for (const o of Object.values(this.royals.nests)) if (!o.dead) add(o.x, o.z, 1.8);
+    for (const q of this.royals.hulls(p.layer)) add(...q); // (v70: the King, the Queen, their children, and the big ones of the last fight)
+    if (p.round && p.round.w) { const q = near.find((n) => n[3] === p.round.w); if (q) { p.round.x = q[0]; p.round.z = q[1]; } else p.round = null; } // (someone who moves: round where he is now)
     if (in1(0.02)) { // set down on one (a pounce that came down there): first of all, off it to the nearest free spot
-      p.round = null;
+      p.round = null; const v = near.some((q) => q[3] && q[3].big && hyp(p.x - q[0], p.z - q[1]) < q[2]) ? 16 : 8; // (a big rat that runs or leaps at him shoves him aside)
       for (let r = 0.1; r < 3; r += 0.1) for (let k = 0; k < 16; k++) {
-        const c = Math.cos(k * Math.PI / 8), s = Math.sin(k * Math.PI / 8), m = Math.min(r, 8 * dt + len); let ok = !in1(0, p.x + c * r, p.z + s * r);
+        const c = Math.cos(k * Math.PI / 8), s = Math.sin(k * Math.PI / 8), m = Math.min(r, v * dt + len); let ok = !in1(0, p.x + c * r, p.z + s * r) && !(top && this.evs.across(p.x, p.z, p.x + c * r, p.z + s * r));
         for (let t = 0.1; ok && t < r + 0.05; t += 0.1) ok = L.free(p.x + c * t, p.z + s * t, p.r, p.gates);
         if (ok) { p.x += c * m; p.z += s * m; return; }
       }
@@ -835,7 +841,7 @@ export class Game {
       if (o && (!go || Math.abs(hyp(x0 - o.x, z0 - o.z) - o.R) > 0.1)) p.round = null; // (no longer at it: a pounce, a dodge, a grate)
       if (p.round) { // on his way round one: along its edge (and on along the next one's, where two stand together) until he is past its front
         const a = Math.atan2(z0 - o.z, x0 - o.x) + (o.s * h) / o.R, x = o.x + Math.cos(a) * o.R, z = o.z + Math.sin(a) * o.R, b = into(x, z, o);
-        if (b) { o.x = b[0]; o.z = b[1]; o.R = b[2]; continue; }
+        if (b) { [o.x, o.z, o.R, o.w] = b; continue; }
         const m = Math.min(1, h / (hyp(x - x0, z - z0) || 1)); L.move(p, (x - x0) * m, (z - z0) * m, p.r);
         if (in1(0.01) || hyp(p.x - x0, p.z - z0) < h * 0.4) { back(); p.round = null; }
         if (angDiff(front, a) * o.s > 0.45) p.round = null;
@@ -843,6 +849,7 @@ export class Game {
       }
       L.move(p, dx / n, dz / n, p.r);
       for (let k = 0; k < 4; k++) for (const [x, z, R] of near) { const ex = p.x - x, ez = p.z - z, f = R / (hyp(ex, ez) || 1e-6) - 1; if (f > 1e-6) L.move(p, ex * f, ez * f, p.r); }
+      for (let k = 0, q; k < 3 && (q = car(0)); k++) L.move(p, q[0] * q[2], q[1] * q[2], p.r);
       // no room for this step, or only backwards (he would tremble in the corner): he stays where he was
       const on = ((p.x - x0) * dx + (p.z - z0) * dz) / (len * h || 1);
       if (in1(0.01) || on < 0) back();
@@ -854,7 +861,7 @@ export class Game {
       let q = null, d = 9; // (d: how far round from its front he is)
       for (const c of near) if (hyp(x0 - c[0], z0 - c[1]) < c[2] + 0.05) { const e = angDiff(front, Math.atan2(z0 - c[1], x0 - c[0])); if (Math.abs(e) < Math.abs(d)) { q = c; d = e; } }
       if (!q || Math.abs(d) > 1.5) continue;
-      const id = q[0] + q[1] * 1e3, m = held ? 'heldAt' : 'slidAt', k = p[m];
+      const id = q[3] || q[0] + q[1] * 1e3, m = held ? 'heldAt' : 'slidAt', k = p[m];
       if (k && k[0] === id && this.time < k[1]) continue;
       p[m] = [id, this.time + 1];
       const way = (s) => { // how far it is round that side (99: a wall is in the way or right behind it, or he would have to run back)
@@ -862,12 +869,12 @@ export class Game {
           a += (s * 0.08) / c[2];
           const x = c[0] + Math.cos(a) * c[2], z = c[1] + Math.sin(a) * c[2], b = into(x, z, { x: c[0], z: c[1] });
           if (((x - x0) * dx + (z - z0) * dz) / len < -0.65) return 99;
-          if (b) { c = b; a = Math.atan2(z - b[1], x - b[0]); } else if (!L.free(x, z, p.r, p.gates)) return 99; else if (angDiff(front, a) * s > 1.4) return L.free(x + (dx / len) * 0.3, z + (dz / len) * 0.3, p.r, p.gates) ? i : 99;
+          if (b) { c = b; a = Math.atan2(z - b[1], x - b[0]); } else if (!L.free(x, z, p.r, p.gates) || car(0.01, x, z)) return 99; else if (angDiff(front, a) * s > 1.4) return L.free(x + (dx / len) * 0.3, z + (dz / len) * 0.3, p.r, p.gates) ? i : 99;
         }
         return 99;
       };
       const l = way(-1), r = way(1);
-      if (Math.min(l, r) < 99 && (held || (d < 0 ? l : r) === 99)) p.round = { x: q[0], z: q[1], R: q[2], s: r < l ? 1 : -1 };
+      if (Math.min(l, r) < 99 && (held || (d < 0 ? l : r) === 99)) p.round = { x: q[0], z: q[1], R: q[2], w: q[3], s: r < l ? 1 : -1 };
     }
   }
 
@@ -878,15 +885,15 @@ export class Game {
     if (p.heldT > 0) { p.heldT -= dt; p.py = 0.85; p.vx = p.vz = 0; I.consume('pounce'); if (p.heldT <= 0) p.dropV = 0; return; }
     if (p.flingT > 0) { // thrown: a long flat arc, sliding along walls, then a hard landing
       p.flingT -= dt;
-      const k = 1 - Math.max(0, p.flingT) / 0.42;
-      L.move(p, p.fdx * dt * (1.4 - 0.8 * k), p.fdz * dt * (1.4 - 0.8 * k), p.r);
+      const k = 1 - Math.max(0, p.flingT) / 0.42, a = (dt * (1.4 - 0.8 * k)) / 4;
+      for (let i = 0; i < 4; i++) { L.move(p, p.fdx * a, p.fdz * a, p.r); if (p.layer === 'surface') this.evs.keep(p, CAR, p.r); }
       p.py = 0.85 * (1 - k) + Math.sin(k * Math.PI) * 0.6;
       if (p.flingT <= 0) { p.py = 0; p.vx = p.vz = 0; this.shake(0.2); this.S.stomp(); this.combat.burst(p.x, 0.15, p.z, 0x6b5a45, 8, p.layer, 2.5); }
       return;
     }
     // (v52) let go in mid-air without a throw (the King fell, or went below, with Purr in his claws): he drops
     if (p.py > 0 && p.pounceT <= 0) { p.dropV += 22 * dt; p.py -= p.dropV * dt; if (p.py <= 0) { p.py = 0; p.landT = 0.25; } }
-    L.unstick(p, p.r);
+    L.unstick(p, p.r, 0.1); // (v69: a car that parks right beside him moves him no further than it has to)
     p.maxHp = P.hp + 40 * U.core.health + TUNE.snack.hp * (this.st.vanSnacks || 0); // (v51, the owner's Health 300: 40 a level; 23 Dec: +10 a van snack)
     p.iframe = Math.max(0, p.iframe - dt);
     p.hurtT = Math.max(0, p.hurtT - dt);
@@ -904,22 +911,23 @@ export class Game {
       p.trapT -= dt * (p.trapK === 'ice' && (I.move.x || I.move.z) ? 2.4 : 1);
       p.vx = p.vz = 0; p.speedNow = 0; I.consume('pounce');
       if (p.trapT <= 0) { p.trapT = 0; p.trapK = null; }
+      this.walk(0, 0, dt); // (v70: but a big rat that comes down on him shoves him aside)
       return;
     }
 
-    // dodge (Reflex)
+    // dodge (Reflex). (v70) dash: held up by something round he doesn't make up for it in one jump to the far side of it
+    const dash = (x, z) => { const a = x - p.x, b = z - p.z, f = Math.min(1, (17 * dt) / (hyp(a, b) || 1)); this.walk(a * f, b * f, dt); };
     if (p.dodgeT > 0) {
       p.dodgeT -= dt;
       const k = 1 - Math.max(0, p.dodgeT) / 0.22;
-      const nx = p.dodgeFrom.x + (p.dodgeTo.x - p.dodgeFrom.x) * k, nz = p.dodgeFrom.z + (p.dodgeTo.z - p.dodgeFrom.z) * k;
-      this.walk(nx - p.x, nz - p.z, dt);
+      dash(p.dodgeFrom.x + (p.dodgeTo.x - p.dodgeFrom.x) * k, p.dodgeFrom.z + (p.dodgeTo.z - p.dodgeFrom.z) * k);
       if (p.dodgeT <= 0 && p.dodgeBack) { p.springT = 0.3; p.springFrom = { x: p.x, z: p.z }; }
       return;
     }
     if (p.springT > 0) {
       p.springT -= dt;
       const k = 1 - Math.max(0, p.springT) / 0.3;
-      this.walk(p.springFrom.x + (p.dodgeBack.x - p.springFrom.x) * k - p.x, p.springFrom.z + (p.dodgeBack.z - p.springFrom.z) * k - p.z, dt);
+      dash(p.springFrom.x + (p.dodgeBack.x - p.springFrom.x) * k, p.springFrom.z + (p.dodgeBack.z - p.springFrom.z) * k);
       if (p.springT <= 0) p.dodgeBack = null;
       return;
     }

@@ -154,6 +154,7 @@ export function wreathLeaf() {
 }
 
 let posts; // (v56) what stands out from a house at Purr's height, in the house's frame: x, z, how near his middle comes, below 0 a tall one (scenery.js ROUND)
+let rails; // (v71) and its porch's railings: [the middle of one, how far out, half its length]
 function column(b, x, z, y0, H) {
   posts.push(x, z, -0.5);
   b.rbox(0.32, 0.24, 0.32, 0.02, TRIM, { x, y: y0 + 0.12, z, m: T.trim });
@@ -162,6 +163,7 @@ function column(b, x, z, y0, H) {
 }
 function railing(b, x0, x1, z, y0) {
   const L = x1 - x0, cx = (x0 + x1) / 2;
+  rails.push([cx, z, L / 2]); if (L < 1) for (let x = x0; x < x1; x += 0.2) posts.push(x, z, 0.485); // (the short piece beside the way in counts as posts too: he finds his way round it by himself)
   b.rbox(L, 0.065, 0.11, 0.02, TRIM, { x: cx, y: y0 + 0.88, z, m: T.trim });
   b.rbox(L, 0.05, 0.07, 0.015, TRIM, { x: cx, y: y0 + 0.14, z, m: T.trim });
   for (let x = x0 + 0.1; x < x1 - 0.05; x += 0.13) b.box(0.038, 0.7, 0.038, TRIM, { x, y: y0 + 0.5, z, m: T.trim });
@@ -267,7 +269,7 @@ function porch(b, u0, u1, PD, gapU) {
 // ------------------------------------------------------------------ templates
 function houseTemplate(tpl) {
   seed = 1337 + tpl * 101;
-  posts = [-3.1, D / 2 + 0.2, 0.75, -2.1, D / 2 + 0.2, 0.75]; // (the front steps)
+  posts = [-3.1, D / 2 + 0.2, 0.75, -2.1, D / 2 + 0.2, 0.75]; rails = []; // (the front steps)
   const b = new GB(), gl = new GB(), lg = new GB();
   const F = face('F'), Bk = face('B'), R = face('R'), L = face('L');
   b.rbox(W + 0.14, BASE + 0.05, D + 0.14, 0.03, 0xffffff, { y: (BASE - 0.05) / 2, m: tpl === 1 ? T.brick : T.concrete });
@@ -359,7 +361,7 @@ function houseTemplate(tpl) {
   const body = b.build(); body.computeBoundingBox();
   const porchRoof = tpl === 0 ? [-6.1, 2.6, D / 2, 6.1, 4.0, D / 2 + 2.9] : tpl === 1 ? [doorU - 1.4, 2.8, D / 2, doorU + 1.4, 4.3, D / 2 + 2.2] : [-6.1, 2.6, D / 2, -0.2, 4.0, D / 2 + 2.9];
   const boxes = { wall: [-W / 2 - 0.3, 0, -D / 2 - 0.3, W / 2 + 0.3, TOP, D / 2 + 0.3], /* (v52: a corner that covers half of him counts) */ roof: [-W / 2 - 0.6, TOP - 0.3, -D / 2 - 0.6, W / 2 + 0.6, body.boundingBox.max.y, D / 2 + 0.6], porch: porchRoof };
-  return { body, glass: gl.build(), glow: lg.build(), flowerBoxes: b.flowerBoxes || [], boxes, posts };
+  return { body, glass: gl.build(), glow: lg.build(), flowerBoxes: b.flowerBoxes || [], boxes, posts, rails };
 }
 
 let TEMPLATES = null;
@@ -419,7 +421,7 @@ export function glassMat(cut) {
 export function houseMesh(tpl, idx, facing) {
   const t = houseTemplates()[tpl];
   // the see-through hole: on (0..1) and mode are set each frame by game.js updateHoles
-  const cut = { on: { value: 0 }, mode: { value: 1 } };
+  const cut = { on: { value: 0 }, mode: { value: 1 }, rail: { value: 1e4 } };
   const mat = worldMat({ tint1: SIDING[idx % SIDING.length], tint2: ACCENT[(idx * 3 + 1) % ACCENT.length], tint3: ROOFC[(idx + tpl) % ROOFC.length], cut });
   const body = new Mesh(t.body, mat); body.castShadow = body.receiveShadow = true;
   const gm = glassMat(cut);
@@ -427,5 +429,5 @@ export function houseMesh(tpl, idx, facing) {
   const lm = cutGlowMat(cut);
   const glow = new Mesh(t.glow, lm);
   const [sg, sl] = t.steel[facing > 0 ? 0 : 1], steel = new Mesh(sg, worldMat({ cut })); steel.receiveShadow = true; steel.visible = false; const sm = cutGlowMat(cut); steel.add(new Mesh(sl, sm));
-  return { body, glass: glassM, glow, steel, mat, glassMat: gm, glowMat: lm, slitMat: sm, flowerBoxes: t.flowerBoxes, cut, boxes: t.boxes, posts: t.posts };
+  return { body, glass: glassM, glow, steel, mat, glassMat: gm, glowMat: lm, slitMat: sm, flowerBoxes: t.flowerBoxes, cut, boxes: t.boxes, posts: t.posts, rails: t.rails };
 }

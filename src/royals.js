@@ -10,6 +10,7 @@ import { makeRoyal } from './royalty.js';
 import { poseRoyal } from './royalmove.js';
 import { coatLayers } from './rig.js';
 import { sectionAt } from './gates.js';
+import { CAR } from './evs.js';
 import { markTexture } from './gfx.js';
 import { Inst } from './render.js';
 import { NESTS, ROYAL_ARCH } from './world.js';
@@ -143,6 +144,19 @@ export class Royals {
   toLayer(b, layer) { b.layer = layer; (layer === 'surface' ? this.G.R.ents : this.G.R.sewer).add(b.m.root); }
   L(b) { return this.G.layer(b.layer); }
   bodyR(b) { return b.layer === 'surface' ? TUNE.royal.surfR : 0.75; }
+  // (v70, the owner: "yes make them solid too") The big rats are solid for Purr (game.js walk): [x, z, how near his middle comes, who], two round things for one on two legs, its
+  // body and its head, three in a row for one on four (one while it stands upright); those of the last fight one. Not in the air, under the ground or fallen.
+  hulls(layer) {
+    const L = [], W = this.G.end.war;
+    for (const b of Object.values(this.bosses)) {
+      if (b.layer !== layer || b.dead || b.hidden || b.hop || b.state === 'away' || b.state === 'gone' || (b.act && b.act.step === 'air')) continue;
+      const k = b.m.root.scale.x / 1.1, H = (b.hull ||= [{ big: 1 }, { big: 1 }, { big: 1 }]);
+      (b.m.quad ? [[-0.25, 0.45], [0.3, 0.38], [0.86, 0.36]].slice(0, b.u < 0.5 ? 3 : 1) : [[-0.12, 0.6], [b.u < 0.5 ? 0.42 : 0.3, 0.3]]).forEach(([z, r], i) => L.push([b.x + Math.sin(b.yaw) * z * k, b.z + Math.cos(b.yaw) * z * k, r * k + CAR, H[i]]));
+    }
+    if (W.on && layer === 'surface') for (const b of W.foes) if (b.show && !b.dead) L.push([b.x, b.z, b.r + 0.3, b]);
+    return L;
+  }
+  touch(b, gap = 0.12) { const p = this.G.purr; return this.hulls(b.layer).some((q) => b.hull && b.hull.includes(q[3]) && hyp(p.x - q[0], p.z - q[1]) < q[2] + gap); }
   // Is a Royal close to Purr on his layer (for the losing line)?
   nearPurr(r) { const p = this.G.purr; return Object.values(this.bosses).some((b) => (b.state === 'fight' || b.state === 'arrive') && b.layer === p.layer && dist2(b.x, b.z, p.x, p.z) < r * r); }
 
@@ -528,7 +542,7 @@ export class Royals {
     else if (b.patrol && !b.hunt && !this.finale && dP > 30) this.backToPatrol(b); // he got far away below
     else if (off) this.toLair(b, dt); // (v51) he is far off: back to its lair
     else {
-      if (dP < 1.6 && b.cd.bite <= 0) { b.cd.bite = 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); }
+      if (dP < (b.m.quad && !b.child ? 1.85 : 1.6) && b.cd.bite <= 0) { b.cd.bite = 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); } // (v70: the Queen's head is that far out before her)
       const busy = b.kind === 'king' ? this.kingChoose(b, dP, dt) : this.queenChoose(b, dP);
       if (!busy) {
         if (b.kind === 'queen') this.circle(b, dP, dt);
@@ -713,7 +727,7 @@ export class Royals {
           return;
         }
         const sp = b.phase >= 3 ? 17.5 : 16, x0 = b.x, z0 = b.z;
-        L.move(b, a.ax * sp * dt, a.az * sp * dt, br);
+        L.move(b, a.ax * sp * dt, a.az * sp * dt, br); this.offCar(b);
         const moved = hyp(b.x - x0, b.z - z0);
         if (Math.random() < dt * 14) G.combat.burst(b.x - a.ax * 0.8, 0.12, b.z - a.az * 0.8, ly === 'sewer' && L.inCanal(b.x, b.z) ? PAL.slime : 0x6b5a45, 2, ly, 2);
         if (onLayer && dist(b.x, b.z, p.x, p.z) < 1.7) {
@@ -872,7 +886,8 @@ export class Royals {
       case 'dash': { // (v21) the Queen darts in: two zig-zag dashes, then a claw
         if (a.step === 'wind') { face(p.x, p.z, 12); if (a.t >= a.T) { a.step = 'go'; a.t = 0; a.T = 0.2; a.n = 2; this.dashDir(b, a, true); G.S.whoosh(); } return; }
         if (a.step === 'go') {
-          L.move(b, a.dx * 15 * dt, a.dz * 15 * dt, br);
+          if (onLayer && this.touch(b)) { a.step = 'strike'; a.t = 0; a.T = 0.18; return; } // (v70: she has reached him)
+          L.move(b, a.dx * 15 * dt, a.dz * 15 * dt, br); this.offCar(b);
           b.yaw += angDiff(b.yaw, Math.atan2(a.dx, a.dz)) * Math.min(1, dt * 16);
           if (Math.random() < dt * 12) G.combat.burst(b.x, 0.12, b.z, 0x6b5a45, 1, ly, 1.5);
           if (a.t >= a.T) {
@@ -959,29 +974,31 @@ export class Royals {
     if (v) { dx = v.x; dz = v.z; } else { dx /= l; dz /= l; }
     this.stride(b, dx, dz, sp, dt);
   }
+  // (v69) What drives on the street is as solid for the big rats as for Purr (evs.js)
+  offCar(b) { if (b.layer === 'surface') this.G.evs.keep(b, 0.62, this.bodyR(b)); }
   // One step of movement, with a nudge free if a Royal has been pressed against a wall for a second. In the streets a
   // Royal too big for a gap hops the fence in its way instead.
   stride(b, dx, dz, sp, dt) {
     const L = this.L(b), r = this.bodyR(b);
     if (!L.free(b.x, b.z, r)) L.unstick(b, r); // after a charge or a burrow left it hugging a wall
     const x0 = b.x, z0 = b.z;
-    L.move(b, dx * sp * dt, dz * sp * dt, r);
+    L.move(b, dx * sp * dt, dz * sp * dt, r); this.offCar(b);
     const moved = hyp(b.x - x0, b.z - z0);
     b.stuckT = moved < sp * dt * 0.25 ? (b.stuckT || 0) + dt : 0;
     if (b.layer === 'surface' && b.stuckT > 0.35 && this.tryHop(b, dx, dz)) { b.stuckT = 0; return; }
-    if (b.stuckT > 1) { b.stuckT = 0; if (!L.unstick(b, r + 0.15)) { const a = rand(0, 6.283); L.move(b, Math.sin(a) * 0.8, Math.cos(a) * 0.8, r); } }
+    if (b.stuckT > 1) { b.stuckT = 0; if (!L.unstick(b, r + 0.15)) { const a = rand(0, 6.283); L.move(b, Math.sin(a) * 0.8, Math.cos(a) * 0.8, r); } this.offCar(b); }
     b.yaw += angDiff(b.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 5);
   }
-  // A fence (not a house) or a gap too narrow for a Royal right ahead, with room on the far side: leap over it.
+  // A fence (not a house), a porch's railing (v71) or a gap too narrow for a Royal right ahead, with room on the far side: leap over it.
   tryHop(b, dx, dz) {
-    const G = this.G, L = this.L(b);
+    const G = this.G, L = this.L(b), E = G.evs;
     for (let d = 0.4; d <= 1.6; d += 0.3) {
-      const v = G.sight.surf.at(b.x + dx * d, b.z + dz * d);
-      if (!v && L.free(b.x + dx * d, b.z + dz * d, this.bodyR(b))) continue;
+      const v = G.sight.surf.at(b.x + dx * d, b.z + dz * d), rail = E.across(b.x, b.z, b.x + dx * d, b.z + dz * d);
+      if (!v && L.free(b.x + dx * d, b.z + dz * d, this.bodyR(b)) && !rail) continue;
       if (v > 1) return false; // a house or the edge of town
       for (let e = d + 0.8; e <= d + 2.2; e += 0.35) {
         const x1 = b.x + dx * e, z1 = b.z + dz * e;
-        if (L.free(x1, z1, this.bodyR(b)) && !G.sight.surf.at(x1, z1)) { b.hop = { t: 0, T: 0.5, x0: b.x, z0: b.z, x1, z1 }; this.G.S.whoosh(); return true; }
+        if (L.free(x1, z1, this.bodyR(b)) && !G.sight.surf.at(x1, z1) && !E.hit(x1, z1, 0.6)) { b.hop = { t: 0, T: 0.5, x0: b.x, z0: b.z, x1, z1, h: rail ? 0.95 : 1.3 }; this.G.S.whoosh(); return true; }
       }
       return false;
     }
@@ -1030,7 +1047,7 @@ export class Royals {
       if (ak === 'quake') y += Math.sin(k * Math.PI) * 0.75; // hops before each stomp
       if (ak === 'pounce' && st === 'air') y += Math.sin(k * Math.PI) * 2.6;
       if (ak === 'leap' && st === 'air') y += Math.sin(k * Math.PI) * 3.2;
-      if (b.hop) y += Math.sin(Math.min(1, b.hop.t / b.hop.T) * Math.PI) * 1.3; // over a fence
+      if (b.hop) y += Math.sin(Math.min(1, b.hop.t / b.hop.T) * Math.PI) * b.hop.h; // over a fence (v71: lower over a railing, a porch has a roof)
       if (ak === 'burrow' && st === 'wind') y -= 1.9 * k * k;
       if (b.rise > 0) y -= 1.9 * (b.rise / 0.3); // bursting back up
       if (b.state === 'dying') y = Math.max(0, b.y0 - 11 * b.t * b.t) - Math.max(0, b.t - 1.2) * 1.1;

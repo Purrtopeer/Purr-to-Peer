@@ -118,11 +118,10 @@ export class LastStand {
       if (!b.show) { if (b.n !== 1 && b.t > 2.5) { const a = rand(0, 2 * PI); const [x, z] = this.room(b, p.x + sin(a) * 17, clamp(p.z + cos(a) * 17, 27.5, 40), F); Object.assign(b, { show: true, state: 'fight', dead: false, hp: b.maxHp, t: 0, act: null, x, z, a }); b.m.st.fresh = 1; } } // (one that fell: another of its kind comes out of the snow)
       else if (b.dead) { if (b.t > 2.4) { b.show = false; b.t = 0; } } else this.think(b, dt, p);
     }
-    // they don't stand in one another, and Purr not in them
+    // they don't stand in one another (nor Purr in them: royals.js hulls)
     F.forEach((b, i) => {
       if (!b.show || b.dead) return; const w = (o) => [o.x - b.x, o.z - b.z, hyp(o.x - b.x, o.z - b.z) || 1];
       for (let k = i + 1; k < F.length; k++) { const c = F[k]; if (!c.show || c.dead) continue; const [dx, dz, d] = w(c), o = b.r + c.r + 0.25 - d; if (o > 0) { const q = min(o, dt * 8) / d / 2, M = G.surf; if (!b.grip) M.move(b, -dx * q, -dz * q, 0.45); if (!c.grip) M.move(c, dx * q, dz * q, 0.45); } }
-      const [dx, dz, d] = w(p), o = b.r + 0.3 - d; if (o > 0 && p.pounceT <= 0) G.walk((dx / d) * o, (dz / d) * o, dt);
     });
     // no way through to Bom: a shell of the beasts' lands in front of him and throws him back
     if (!this.took && p.x > -0.5 && !G.R.cinematic && !(p.flingT > 0)) {

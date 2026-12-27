@@ -16,6 +16,7 @@ import { Frustum, Matrix4, Sphere, Vector3, InstancedBufferAttribute, DynamicDra
 import { carKit, paintMat, glassMat } from './cars.js';
 import { People, person, couple } from './people.js';
 import { doorLeaf, wreathLeaf } from './houses.js';
+import { RAILS } from './scenery.js';
 import { glowMat, hdr, fxMat, nearHole, worldMat, T } from './gfx.js';
 import { GB } from './geo.js';
 import { SHARED } from './models.js';
@@ -50,6 +51,10 @@ const pick = (a, r = Math.random()) => a[Math.floor(r * a.length)];
 // fixed random numbers from a seed (the first few of a small seed run low, so they are skipped)
 const lcg = (k) => { const r = () => ((k = (k * 16807) % 2147483647) / 2147483647); r(); r(); return r; };
 const STILL = ['parked', 'board', 'ready', 'unload'];
+// (v69) how near Purr's middle comes to what drives; and the snowplough as boxes: across, along (from its middle), half as wide, half as long: truck, blade, wing
+const MAN = 0.72, BOT = 0.8; // (v70) how near he comes to the middle of someone on foot, and of a grocer's robot
+export const CAR = 0.42;
+const PLOUGH = [[0, 0, 1.3, 4.3], [0, 5.05, 1.9, 0.75], [-2.3, 0.9, 1.05, 0.55]];
 // The light an open front door throws at night (door frame: x across, z out of the house): on the top step, the step
 // below and down the path, brightest by the door, soft at the sides and fading out away from it.
 function doorLight() {
@@ -252,13 +257,13 @@ export class EVs {
   dropping(e, dt) {
     this.doorsTick(e, dt);
     const r = e.riders[0], P = e.P, D = e.D, h = D.o.house, open = e.dA[this.slot(e, r.seat)] > 0.7;
-    if (r.mode === 'out' && open && (r.sit = Math.max(0, r.sit - dt / 0.5)) <= 0) {
+    if (r.mode === 'out' && open && this.wayOut(e, r) && (r.sit = Math.max(0, r.sit - dt / 0.5)) <= 0) {
       // out, with the order in both arms: from the door straight up the front walk to the porch's edge (onto the deck
       // of a house with a porch; the portico's slab is shorter, so short of it)
       r.mode = 'away';
       const s = e.seats[r.seat][0] > 0 ? 1 : -1, c = Math.cos(e.yaw), n = Math.sin(e.yaw), ox = s * (e.hw + 0.42), oz = this.spotZ(e, r.seat);
       P.pts = this.avoid([[e.x + ox * c + oz * n, 0, e.z - ox * n + oz * c], [h.doorstep.x, 0, h.aveZ - h.facing * (AVE_HALF + 0.4)], [h.doorstep.x, h.template === 1 ? 0 : PORCH, h.front + h.facing * 2.1]]);
-      Object.assign(P, { k: 0, x: undefined, delay: 0, h: null, ph: 0, v: 1.9, set: -1, back: 0, it: this.G.newDelivery(D.o) });
+      Object.assign(P, { k: 0, x: undefined, delay: 0, h: null, ph: 0, v: 1.9, set: -1, back: 0, R: BOT, pc: 0, it: this.G.newDelivery(D.o) });
     }
     if (P.pts) {
       if (P.set >= 0) {
@@ -402,12 +407,35 @@ export class EVs {
     e.riders.forEach((r, i) => {
       if (r.mode === 'door') { if (e.dA[this.slot(e, r.seat)] > 0.7 && (r.sit = Math.min(1, r.sit + dt / 0.4)) >= 1) { r.mode = 'seat'; e.ut = 0; } } // (v58: back into the car, rats about)
       else if (r.mode === 'seat' && ok && e.ut > 0.6 + i * 0.55) r.mode = 'out';
-      else if (r.mode === 'out' && e.dA[this.slot(e, r.seat)] > 0.7 && (r.sit = Math.max(0, r.sit - dt / 0.8)) <= 0) {
+      else if (r.mode === 'out' && e.dA[this.slot(e, r.seat)] > 0.7 && this.wayOut(e, r) && (r.sit = Math.max(0, r.sit - dt / 0.8)) <= 0) {
         r.mode = 'left'; r.clr = 0.8;
         this.walkers.push({ e, rider: r, f: r.f, pts: this.route(e, r.seat, true), k: 0, delay: 0, h: e.home, ph: Math.random() * 6 });
       } else if (r.mode === 'left') r.clr -= dt;
     });
     if (e.riders.every((r) => r.mode === 'left' && r.clr <= 0) && e.dA.every((a) => a === 0)) { e.state = 'parked'; e.riders = []; }
+  }
+  // (v70, the owner: "solid too") Everyone on foot is solid for Purr. at1: where one stands to get in or out at his seat's door; wayOut: he doesn't get out as long as
+  // Purr stands there. afoot: who is about outdoors, and how near Purr's middle comes: [x, z, how near, who]
+  at1(e, r) { const s = e.seats[r.seat][0] > 0 ? 1 : -1, c = Math.cos(e.yaw), n = Math.sin(e.yaw), a = s * (e.hw + 0.42), b = this.spotZ(e, r.seat); return [e.x + a * c + b * n, e.z - a * n + b * c]; }
+  wayOut(e, r) { const p = this.G.purr, [x, z] = this.at1(e, r); return r.sit < 1 || p.layer !== 'surface' || hyp(p.x - x, p.z - z) > (e.courier ? BOT : MAN); }
+  afoot() {
+    const L = this.walkers.filter((w) => w.x !== undefined && !w.hid && !w.done).map((w) => [w.x, w.z, MAN, w]), l = this.G.meet.lady;
+    if (l) L.push([l.x, l.z, MAN, l]);
+    for (const e of this.list) {
+      if (e.courier && e.P.pts && e.P.x !== undefined) L.push([e.P.x, e.P.z, BOT, e.P]);
+      for (const r of e.riders) if (r.mode === 'out' ? r.sit < 1 : r.mode === 'door' && r.sit < 0.5) L.push([...this.at1(e, r), e.courier ? BOT : MAN, r]);
+    }
+    return L;
+  }
+  // room for someone on foot at (x, z): no house, fence, car, railing, post or bin. free: along the way from a person past these points (it may begin in a doorway)
+  room(x, z) {
+    const G = this.G, g = G.surf.grid;
+    return [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]].every(([a, b]) => !G.baseGrid[g.iz(z + b) * g.nx + g.ix(x + a)]) && !this.hit(x, z, 0.3, this.list.filter((e) => hyp(e.x - x, e.z - z) < 6).map((e) => [e, 0, 0, e.hw, e.hl]).concat(RAILS)) && !(G.solid || []).some((q) => hyp(x - q[0], z - q[1]) < q[2] - 0.15);
+  }
+  free(w, ...Q) {
+    let x = w.x, z = w.z, out = false;
+    for (const [a, , b] of Q) { const n = Math.ceil(hyp(a - x, b - z) / 0.25); for (let i = 1; i <= n; i++) if (this.room(x + ((a - x) * i) / n, z + ((b - z) * i) / n)) out = true; else if (out) return false; x = a; z = b; }
+    return out;
   }
   // Purr or anyone on foot inside a box.
   inBox(x0, z0, x1, z1) {
@@ -463,8 +491,10 @@ export class EVs {
     const h = e.home;
     e.state = 'in'; e.t = 0; e.line = null; e.path = [e.x, e.z, h.park.x, e.laneZ, h.park.x, h.park.z, 1, 2.4];
   }
+  // (v69: a grocer's van stands along the lane, not across it: half of it could be walked through, and beside it was a wall one couldn't see)
   block(e, nav = true, v = 1) {
-    this.G.surf.grid.rect(e.x - e.hw - 0.05, e.z - e.hl - 0.12, e.x + e.hw + 0.05, e.z + e.hl + 0.12, v);
+    const q = Math.abs(Math.sin(e.yaw)) > 0.7, a = q ? e.hl + 0.12 : e.hw + 0.05, b = q ? e.hw + 0.05 : e.hl + 0.12;
+    this.G.surf.grid.rect(e.x - a, e.z - b, e.x + a, e.z + b, v);
     if (nav) this.G.surf.buildNav();
   }
   unblock(e) {
@@ -474,7 +504,7 @@ export class EVs {
 
   update(dt) {
     const G = this.G, p = G.purr, st = G.st, now = this.now();
-    const moving = this.list.filter((e) => e.line || e.path);
+    const moving = this.list.filter((e) => e.line || e.path), feet = this.feet();
     // (the Christmas edition: the snowplough at work is in the traffic too, as a car would be 4 m behind its middle,
     // for the cars giving way at the avenues)
     if (__XMAS__) for (const t of G.winter.trucks) if (t.on) moving.push({ x: t.x - Math.sin(t.yaw) * 4, z: t.z - Math.cos(t.yaw) * 4, line: t.line, hl: 4, speed: t.speed });
@@ -500,7 +530,7 @@ export class EVs {
       }
       if (e.path) {
         // a manoeuvre on a curve: P0, control, P1, direction (-1 reversing), seconds
-        const [x0, z0, cx, cz, x1, z1, dir, T] = e.path;
+        const [x0, z0, cx, cz, x1, z1, dir, T] = e.path, was = [e.x, e.z, e.yaw, e.t];
         e.t = Math.min(1, e.t + dt / T);
         const k = ease(e.t), u = 1 - k;
         e.x = u * u * x0 + 2 * u * k * cx + k * k * x1;
@@ -508,6 +538,7 @@ export class EVs {
         const tx = (cx - x0) * u + (x1 - cx) * k, tz = (cz - z0) * u + (z1 - cz) * k;
         if (tx * tx + tz * tz > 1e-6) e.yaw = Math.atan2(tx * dir, tz * dir);
         e.speed = 2; e.braking = dir < 0;
+        if (this.held(e, feet)) { [e.x, e.z, e.yaw, e.t] = was; continue; }
         this.squash(e);
         if (e.t < 1) continue;
         e.path = null;
@@ -545,15 +576,18 @@ export class EVs {
           target = Math.min(target, Math.max(0, (entry - 1.2) * 1.4)); brake = true;
         }
       }
-      if (p.layer === 'surface') {
-        const rx = p.x - e.x, rz = p.z - e.z, fwd = rx * fx + rz * fz;
-        if (fwd > 0 && fwd < 7 && Math.abs(rx * fz - rz * fx) < 1.6) { target = 0; brake = true; if (e.honkCd <= 0) { e.honkCd = 3; G.S.honk(); } }
+      let hard = 4;
+      for (const [q, r] of feet) {
+        const rx = q.x - e.x, rz = q.z - e.z, fwd = rx * fx + rz * fz;
+        if (fwd > 0 && fwd < 7 && Math.abs(rx * fz - rz * fx) < 1.2 + r) { target = 0; brake = true; if (fwd < e.hl + 2) hard = 14; this.honk(e); }
       }
-      e.speed = damp(e.speed, target, 4, dt);
+      e.speed = damp(e.speed, target, hard, dt);
       e.braking = brake || target < e.speed - 1;
+      const u = e.u, wx = e.x, wz = e.z;
       e.u = Math.min(e.u + e.speed * dt, L[4]);
-      if (S && e.u > S.u - 0.04) { e.u = S.u; e.x = L[0] + L[2] * e.u; e.z = L[1] + L[3] * e.u; this.arrive(e); continue; }
       e.x = L[0] + L[2] * e.u; e.z = L[1] + L[3] * e.u;
+      if (this.held(e, feet)) { e.u = u; e.x = wx; e.z = wz; continue; }
+      if (S && e.u > S.u - 0.04) { e.u = S.u; e.x = L[0] + L[2] * e.u; e.z = L[1] + L[3] * e.u; this.arrive(e); continue; }
       if (e.u >= L[4]) {
         if (e.courier) this.nextPass(e);
         else if (e.state === 'enter') { if (this.clearToTurn(e)) this.turnIn(e); else { e.speed = 0; e.braking = true; } }
@@ -575,9 +609,9 @@ export class EVs {
   // easing in and out) as one comes near it and shuts a second after the last has gone; one who would walk
   // into Purr steps round him. One who reaches the car stands at the door to get in.
   walk(dt) {
-    const p = this.G.purr, onS = p.layer === 'surface';
     for (const h of this.G.houses) { h.doorOpen -= dt; h.doorT = clamp(h.doorT + (h.doorOpen > 0 ? dt : -dt) * 1.3, 0, 1); h.doorA = 1.45 * h.doorT * h.doorT * (3 - 2 * h.doorT); }
     for (const w of this.walkers) w.nr = 0;
+    this.queue = [];
     if (this.walkers.length) for (const r of this.G.rats.list) if (!r.dead && r.goal === 'folk' && r.tgt) r.tgt.nr++;
     for (const w of this.walkers) {
       if (w.hid) { // (v58: indoors till the rats have gone, then off to the car after all)
@@ -586,30 +620,45 @@ export class EVs {
       }
       this.wary(w, dt);
       if (this.open(w)) for (const r of this.G.rats.query(w.x, w.z, 0.7, 'surface', this.tq || (this.tq = []))) { const dx = r.x - w.x, dz = r.z - w.z, l = 0.12 * dt * 60 / (hyp(dx, dz) || 1); this.G.surf.move(r, dx * l, dz * l, r.r); } // (rats in the way jump aside)
-      if (this.step(w, dt, p, onS)) this.there(w);
+      if (this.step(w, dt)) this.there(w);
     }
     this.walkers = this.walkers.filter((w) => !w.done);
   }
-  // One person on foot one frame along their path (w.v: their pace, 1 a walk); true once at its end.
-  step(w, dt, p = this.G.purr, onS = p.layer === 'surface') {
+  // One person on foot one frame along their path (w.v: their pace, 1 a walk); true once at its end. (v70) Never into Purr: round him on the side where there is
+  // room (the two points of the way round carry a mark), past a corner on which he stands, along his edge; or they stand and wait until he is out of their way, and
+  // so does whoever comes behind them. (w.R: a robot's size; w.go: how far their stride goes, 0 standing)
+  step(w, dt) {
     if ((w.delay -= dt) > 0) return false;
-    if (w.x === undefined) [w.x, w.y, w.z] = w.pts[0];
-    let [tx, ty, tz] = w.pts[w.k + 1], dx = tx - w.x, dz = tz - w.z, l = hyp(dx, dz);
-    if (onS && l > 0.05 && (w.pc = (w.pc || 0) - dt) <= 0) {
-      const ux = dx / l, uz = dz / l, rx = p.x - w.x, rz = p.z - w.z, ah = rx * ux + rz * uz, lat = rz * ux - rx * uz;
-      if (ah > 0 && ah < 1.4 && Math.abs(lat) < 0.75) {
-        const sg = lat > 0 ? 1 : -1, bx = p.x + sg * uz * 0.95, bz = p.z - sg * ux * 0.95;
-        w.pts.splice(w.k + 1, 0, [bx, w.y, bz], [bx + ux * 0.8, w.y, bz + uz * 0.8]);
-        w.pc = 0.8;
-        [tx, ty, tz] = w.pts[w.k + 1]; dx = tx - w.x; dz = tz - w.z; l = hyp(dx, dz);
+    const p = this.G.purr, on = p.layer === 'surface', P = w.pts, R = w.R || MAN;
+    if (w.x === undefined) { if (w.e && this.queue.some((v) => dist2(v.x, v.z, P[0][0], P[0][2]) < 0.5)) return false; [w.x, w.y, w.z] = P[0]; } // (one after the other)
+    if (on && (w.pc = (w.pc || 0) - dt) <= 0) {
+      let j = w.k + 1; while (P[j][3]) j++;
+      const [x, , z] = P[j], l = hyp(x - w.x, z - w.z) || 1e-6, ux = (x - w.x) / l, uz = (z - w.z) / l, rx = p.x - w.x, rz = p.z - w.z, ah = rx * ux + rz * uz, lat = rz * ux - rx * uz, s = R + 0.28;
+      let N = null;
+      if (hyp(x - p.x, z - p.z) < R) { if (P[j + 1] && this.free(w, P[j + 1])) { j++; N = []; } }
+      else if (ah > 0 && ah < Math.min(1.5, l + R) && Math.abs(lat) < R + 0.07) N = [1, -1].map((q) => { const g = lat > 0 ? q : -q, a = p.x + g * uz * s, b = p.z - g * ux * s; return [[a, w.y, b, 1], [a + ux * 0.8, w.y, b + uz * 0.8, 1]]; }).find((q) => this.free(w, ...q));
+      w.pc = N && N.length ? 0.6 : 0.15;
+      P.splice(w.k + 1, j - w.k - 1, ...(N || []));
+    }
+    const [tx, ty, tz] = P[w.k + 1], dx = tx - w.x, dz = tz - w.z, l = hyp(dx, dz), sp = 1.3 * (w.v || 1) * Math.sqrt(w.f[4]) * dt, m = Math.min(1, sp / (l || 1));
+    if (w.h && dist2(w.x, w.z, w.h.doorstep.x, w.h.front) < 5) w.h.doorOpen = 1.1; // (a front door opens for its household; not for a courier)
+    let x = w.x + dx * m, z = w.z + dz * m, still = !!w.e && this.queue.some((v) => v.e === w.e && dist2(v.x, v.z, w.x, w.z) < 0.6 && (v.x - w.x) * dx + (v.z - w.z) * dz > 0), slid = false;
+    if (on && !still) {
+      const a = w.x - p.x, b = w.z - p.z, d = hyp(a, b) || 1e-6, n = hyp(x - p.x, z - p.z);
+      if (n < R && n < d) { // along his edge, if that's a way forward
+        const t = (a * dz - b * dx) / (d * (l || 1)), c = Math.abs(t) * sp, q = Math.max(R, d), u = w.x - (Math.sign(t) * b * c) / d - p.x, v = w.z + (Math.sign(t) * a * c) / d - p.z, f = q / hyp(u, v);
+        x = p.x + u * f; z = p.z + v * f; slid = true; still = Math.abs(t) < 0.3 || !this.free(w, [x, 0, z]);
       }
     }
-    const sp = 1.3 * (w.v || 1) * Math.sqrt(w.f[4]) * dt;
-    if (w.h && dist2(w.x, w.z, w.h.doorstep.x, w.h.front) < 5) w.h.doorOpen = 1.1; // (a front door opens for its household; not for a courier)
+    w.go = damp(w.go ?? 1, still ? 0 : 1, 10, dt);
+    if (still) {
+      if (w.e) this.queue.push(w);
+      return !!w.R && !w.back && w.k + 2 >= P.length && l < 1.6 && !!++w.k; // (a robot sets the order down from where it is: it slides to its place)
+    }
     w.ph += sp * (w.run ? 3.4 : 5.2);
-    if (l > sp) { w.x += (dx / l) * sp; w.z += (dz / l) * sp; w.y += (ty - w.y) * (sp / l); w.yaw = Math.atan2(dx, dz); return false; }
+    if (l > sp || slid) { w.y += (ty - w.y) * m; w.yaw = Math.atan2(x - w.x, z - w.z); w.x = x; w.z = z; return false; }
     w.x = tx; w.y = ty; w.z = tz;
-    return ++w.k >= w.pts.length - 1;
+    return ++w.k >= P.length - 1;
   }
 
   // Rats in the road get flattened.
@@ -622,6 +671,35 @@ export class EVs {
     }
   }
 
+  // (v69, the owner: "tha cars that are driven on the street let purr walk through") What drives is as solid for Purr and the big rats as what is parked (that is in
+  // the street's grid). feet: who is about, and how near a car comes to him. road: the boxes of all that drives near (x, z), [whose, across, along, half as wide, half
+  // as long]. hit: is (x, z) nearer than R to one; then the way out of the one it is deepest in, and how far. keep: out of it at once. held: a car that would run
+  // into someone stands still. (v71) The porches' railings are among the boxes (over: not for someone in the air above them); across: the way from (x, z) to (a, b)
+  // leads over one.
+  feet() { const G = this.G; return [[G.purr, CAR - 0.02], ...G.royals.activeBosses().filter((b) => !b.hidden && !(b.act && b.act.step === 'air')).map((b) => [b, 0.6])].filter(([q]) => q.layer === 'surface'); }
+  road(x, z, r = 9, over) {
+    const L = this.list.filter((e) => (e.line || e.path) && e.state !== 'drop').map((e) => [e, 0, 0, e.hw, e.hl]); if (!over) L.push(...RAILS);
+    if (__XMAS__) for (const t of this.G.winter.trucks) if (t.on) for (const b of PLOUGH) L.push([t, ...b]);
+    return L.filter(([e]) => hyp(e.x - x, e.z - z) < r);
+  }
+  across(x, z, a, b) { return RAILS.some(([e, , , l]) => (z - e.z) * (b - e.z) < 0 && Math.abs(x + ((a - x) * (e.z - z)) / (b - z) - e.x) < l); }
+  hit(x, z, R, L = this.road(x, z)) {
+    let m = 1e-4, out = null;
+    for (const [e, a, b, w, l] of L) {
+      const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = x - e.x, dz = z - e.z, u = dx * c - dz * s - a, v = dx * s + dz * c - b, p = Math.abs(u) - w, q = Math.abs(v) - l;
+      if (p > R || q > R) continue;
+      const h = p > 0 && q > 0 ? hyp(p, q) : Math.max(p, q), k = p > 0 && q > 0 ? p / h : p > q ? 1 : 0, n = p > 0 && q > 0 ? q / h : 1 - k, d = R - h, i = u < 0 ? -k : k, j = v < 0 ? -n : n;
+      if (d > m) { m = d; out = [i * c + j * s, j * c - i * s, d]; }
+    }
+    return out;
+  }
+  keep(q, R, r) {
+    for (let k = 0, o; k < 4 && (o = this.hit(q.x, q.z, R, this.road(q.x, q.z, 9, q.py > 0.7))); k++) this.G.surf.move(q, o[0] * o[2], o[1] * o[2], r);
+    if (q === this.G.purr) for (const [x, z, D] of this.afoot()) { const a = q.x - x, b = q.z - z, f = D / (hyp(a, b) || 1e-6) - 1; if (f > 0) this.G.surf.move(q, a * f, b * f, r); }
+  }
+  honk(e) { if (e.honkCd <= 0) { e.honkCd = 3; this.G.S.honk(); } }
+  held(e, feet, boxes = [[e, 0, 0, e.hw, e.hl]]) { if (!feet.some(([q, R]) => hyp(q.x - e.x, q.z - e.z) < 9 && this.hit(q.x, q.z, R, boxes))) return false; e.speed = 0; e.braking = true; this.honk(e); return true; }
+  plough(t) { return this.held(t, this.feet(), PLOUGH.map((b) => [t, ...b])); }
   parked() { return this.list.filter((e) => this.isParked(e)); }
   footDist(e, x, z) { return hyp(Math.max(Math.abs(x - e.x) - e.hw, 0), Math.max(Math.abs(z - e.z) - e.hl, 0)); }
   // Pounce / Static Fur striking a parked car: headlight flash, alarm chirp lure, bonus arcs.
@@ -706,7 +784,7 @@ export class EVs {
       for (const r of e.riders) if (e.courier) { if (r.mode === 'door' || r.mode === 'out') this.robot(e, r, c, s); } else if (r.mode === 'door' || r.mode === 'seat' || r.mode === 'out') this.rider(e, r, c, s);
     }
     for (const k of KINDS) this.kits[k].op.needsUpdate = true;
-    for (const w of this.walkers) if (w.x !== undefined && !w.hid && vis(w.x, w.z, 2)) this.body(w.f, w.x, w.y, w.z, w.yaw || 0, w.ph, w.run ? 1.55 : 1, 0);
+    for (const w of this.walkers) if (w.x !== undefined && !w.hid && vis(w.x, w.z, 2)) this.body(w.f, w.x, w.y, w.z, w.yaw || 0, w.ph, (w.run ? 1.55 : 1) * (w.go ?? 1), 0);
     for (const c of G.end.cast) this.folk.put(...c); // (v60) the ending's people
     for (const c of G.meet.cast) if (vis(c[1], c[3], 2)) this.folk.put(...c); // (v62) and those of the first meetings
     // (v58) the robot on its way, the order on its back: at the porch it tips up behind and the order slides off

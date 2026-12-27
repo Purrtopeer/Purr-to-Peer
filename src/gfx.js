@@ -501,12 +501,13 @@ float wOcc = wA.a;
 //   1 a house whose walls or roof hide Purr: cut right through, so no part of its inside (the empty shell, the tops
 //     of its wall blocks) ever shows; the hole looks straight down to Purr and the ground round him;
 //   2 a house whose porch roof hides Purr (High and Top cameras): only the porch roof in front of him, and a small
-//     window (as -1) in its posts and railing;
+//     window (as -1) in its posts;
 //  -1 (v52) fences, porch and yard things: a small window (RS0..RS1) in the part that really covers him.
 // Houses use a cone (R0..R1 measured at Purr's distance), so every depth along one pixel gets the same answer.
 // Pixels are drawn or dropped (no blending), so depth, ambient occlusion and shadows stay right. Per house and for the
 // sewers, uCutOn (0..1, eased) and uCutMode are set from the CPU (game.js updateHoles); trees are always on, mode 0.
 // U.fadeTgt = U.fadeCam turns it all off (title screen, cinematics).
+// (v71) A porch's railing is solid, so it is never cut, nor is the foot of its posts: cut.rail says where it runs (z).
 const R0 = '1.70', R1 = '3.40', RT0 = '1.50', RT1 = '3.20', RS0 = '0.60', RS1 = '1.05';
 const SEE_P = /* glsl */`
 uniform vec3 uFadeCam; uniform vec3 uFadeTgt;
@@ -525,9 +526,9 @@ void seeThrough(vec3 wp, float on, float mode) {
 // cut: the { on, mode } uniforms of one house; none = always on, mode 0 (trees) or the one given
 export function addSeeThrough(sh, wp, cut, mode = '0.0') {
   sh.uniforms.uFadeCam = U.fadeCam; sh.uniforms.uFadeTgt = U.fadeTgt;
-  if (cut) { sh.uniforms.uCutOn = cut.on; sh.uniforms.uCutMode = cut.mode; }
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SEE_P + (cut ? '\nuniform float uCutOn; uniform float uCutMode;' : ''))
-    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nseeThrough(${wp}, ${cut ? 'uCutOn, uCutMode' : '1.0, ' + mode});`);
+  if (cut) { sh.uniforms.uCutOn = cut.on; sh.uniforms.uCutMode = cut.mode; sh.uniforms.uRail = cut.rail || { value: 1e4 }; }
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SEE_P + (cut ? '\nuniform float uCutOn; uniform float uCutMode; uniform float uRail;' : ''))
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? `if (abs(${wp}.z - uRail) > 0.2 || ${wp}.y > 1.05) ` : ''}seeThrough(${wp}, ${cut ? 'uCutOn, uCutMode' : '1.0, ' + mode});`);
 }
 // the same for a material that has no world position of its own (mode 0: as the trees, -1: the small window)
 export function addHole(sh, mode = '-1.0') {

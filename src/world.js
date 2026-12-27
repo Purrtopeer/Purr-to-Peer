@@ -67,9 +67,9 @@ export class Layer {
     return true;
   }
   // Push an entity out of solid cells (an EV parked on it, a relay built on top of it...).
-  unstick(e, r) {
+  unstick(e, r, w = 0.4) {
     if (this.free(e.x, e.z, r, e.gates)) return false;
-    for (let d = 0.4; d <= 5; d += 0.4) {
+    for (let d = w; d <= 5; d += w) {
       for (let k = 0; k < 12; k++) {
         const a = k * 0.5236 + d, x = e.x + Math.cos(a) * d, z = e.z + Math.sin(a) * d;
         if (this.free(x, z, r, e.gates)) { e.x = x; e.z = z; return true; }

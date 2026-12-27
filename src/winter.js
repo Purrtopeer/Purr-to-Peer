@@ -500,7 +500,7 @@ export class Winter {
     }
     if (t.pause > 0) { t.pause -= dt; target = 0; }
     t.speed = damp(t.speed, target, target < t.speed ? 3.5 : 1.2, dt);
-    const u0 = t.u, i0 = t.i;
+    const u0 = t.u, i0 = t.i, was = { x: t.x, z: t.z, yaw: t.yaw, u: u0, i: i0 };
     t.u += t.speed * dt;
     while (t.i < Q.S.length - 2 && Q.S[t.i + 1] <= t.u) t.i++;
     // (where it changes direction: a stop for the gear change)
@@ -509,6 +509,7 @@ export class Winter {
     if (ds > 1e-3) t.steer = damp(t.steer, clamp(Math.atan((WB * angDiff(t.yaw, yaw)) / ds) * k, -0.65, 0.65), 8, dt);
     t.spin = (t.spin + k * Math.min(ds / WR, 0.4) + 6.2832) % 6.2832;
     t.x = Q.X[i] + (Q.X[i + 1] - Q.X[i]) * a; t.z = Q.Z[i] + (Q.Z[i + 1] - Q.Z[i]) * a; t.yaw = yaw;
+    if (G.evs.plough(t)) { Object.assign(t, was); return; } // (v69: it stands still rather than drive into him)
     t.line[2] = Math.abs(fx) > 0.7 ? Math.sign(fx) : 0; t.line[3] = Math.abs(fz) > 0.7 ? Math.sign(fz) : 0;
     const cx = Math.sin(yaw), cz = Math.cos(yaw);
     if (t.speed > 0.5) G.combat.disp.run(t.x + cx * 0.75 + cz * 0.5, t.z + cz * 0.75 - cx * 0.5, cx, cz, 4.8, 3);

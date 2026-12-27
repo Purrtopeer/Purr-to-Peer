@@ -390,6 +390,8 @@ function yardProp(kind, c = 0xffffff) {
 // (game.js walk, evs.obst). (v56) Measured, so that no part of him is ever inside one, and the garden table's chairs, the
 // swing, the trampoline's legs, the stop signs, the porch columns, front steps and downspouts (houses.js) are solid too.
 export const SOLID = [];
+// (v71, the owner: "yes make the porch railing s solid too") The railings of all porches, as boxes like the cars on the street (evs.js road, hit)
+export const RAILS = [];
 const ROUND = { // (x, z, the distance: below 0 a tall one)
   doghouse: [0, 0, 0.92], bbq: [0, 0, 0.66], barrow: [0, 0, 0.92], bath: [0, 0, 0.62], chair: [0, 0, 0.72], pot: [0, 0, 0.53], stop: [0, 0, -0.36], gnome: [0, 0, 0.32], ball: [0, 0, 0.3],
   patio: [0, 0, 0.8, ...[0.4, 2.5, 4.6].flatMap((a) => [Math.cos(a), Math.sin(a), 0.6])],
@@ -736,6 +738,7 @@ export function buildScenery(S, R, lampMat) {
     const g = new Group();
     g.position.set(h.x, 0, h.z); g.rotation.y = h.facing > 0 ? 0 : P;
     solid(hm.posts, h.x, h.z, g.rotation.y); // (the air conditioner, columns, front steps, downspouts)
+    for (const [x, z, l] of hm.rails) { const e = { x: h.x + x * h.facing, z: h.z + z * h.facing, yaw: 0 }; RAILS.push([e, 0, 0, l, 0.055]); hm.cut.rail.value = e.z; }
     const sp = windowSpill();
     g.add(hm.body, hm.glass, hm.glow, hm.steel, sp.mesh);
     group.add(g);

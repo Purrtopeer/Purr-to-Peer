@@ -24,7 +24,7 @@ export function poseRoyal(G, b, dt, y) {
   const air = (ak === 'pounce' || ak === 'leap') && st === 'air', hop = !!b.hop || (ak === 'quake' && k < 1), climb = b.state === 'arrive' && b.from ? 1 - min(1, b.t / 1.6) : 0;
   const moving = sp > 0.35 && !air && !b.hop && !dying && climb < 0.02, yawR = S.fresh ? 0 : clamp(angDiff(S.yaw ?? b.yaw, b.yaw) / max(dt, 1e-3), -8, 8); S.yaw = b.yaw;
   S.amp = damp(S.amp, moving ? 1 : 0, moving ? 10 : 8, dt); const A = S.amp, turn = A < 0.4 && !air && !dying ? min(1, abs(yawR) * 0.45) * (1 - A) : 0, A1 = max(A, turn);
-  const run4 = quad ? 0 : ak === 'charge' ? (st === 'wind' ? 0.85 : 1) : b.state === 'leave' || b.flee || b.den ? 1 : 0; // on two legs, but down on all fours to charge or run
+  const run4 = quad ? 0 : ak === 'charge' ? (st === 'wind' ? 0.85 : 1) : b.state === 'leave' || b.flee || b.den || b.hop ? 1 : 0; // on two legs, but down on all fours to charge, run or leap over something
   S.q = damp(S.q, run4, run4 ? 9 : 5, dt); const q = sm(S.q); S.u = damp(S.u, dying ? 0 : b.u || 0, 8, dt); const u = S.u * (1 - q);
   const L = quad ? 0.62 * B.leg : 0.92 * B.leg, sv = sp / SC, str = quad || q > 0.5 ? 0.95 * B.leg + 0.3 * sv : 1.0 * B.leg + 0.27 * sv, rmax = quad ? 0.6 * B.leg : lerp(0.86, 0.8, q) * B.leg, reach = min(rmax, str * 0.62), duty = clamp(reach / str, 0.16, 0.62);
   S.ph = fr(S.ph + ((sv * A + turn * 0.9) * dt) / str); const F = S.ph, C2 = 2 * PI;

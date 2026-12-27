@@ -5,6 +5,7 @@
 // cars hurt it too. As many as the level can be out at once, and a new level counts at once for those already out there.
 import { BoxGeometry, ShaderMaterial, NormalBlending } from 'three';
 import { TUNE, DISP } from './config.js';
+import { RAILS } from './scenery.js';
 import { GB, bare } from './geo.js';
 import { T, U, hdr, glowMat } from './gfx.js';
 import { inkMat, AM } from './guns.js';
@@ -120,7 +121,7 @@ export class Displacers {
     }
     if (this.bolts.length) keep(this.bolts, (q) => !q.dead);
   }
-  // On patrol: straight on, and at the edge of its square (or at a wall) a turn, as such robots do. After a rat in sight: straight at it,
+  // On patrol: straight on, and at the edge of its square (or at a wall, or a porch's railing) a turn, as such robots do. After a rat in sight: straight at it,
   // as far as its square goes. Purr and people on foot nudge it aside.
   drive(v, dt) {
     const G = this.G, p = G.purr, L = G.layer(v.layer), H = DISP.half;
@@ -139,7 +140,8 @@ export class Displacers {
     if (v.layer === 'surface') for (const w of G.evs.walkers) push(w);
     nx = clamp(nx, v.hx - H, v.hx + H); nz = clamp(nz, v.hz - H, v.hz + H);
     const x0 = v.x, z0 = v.z;
-    const hit = L.move(v, nx - v.x, nz - v.z, R); v.vx = (v.x - x0) / dt; v.vz = (v.z - z0) / dt;
+    let hit = L.move(v, nx - v.x, nz - v.z, R); const o = v.layer === 'surface' && G.evs.hit(v.x, v.z, R, RAILS); if (o) { hit = true; v.x += o[0] * o[2]; v.z += o[1] * o[2]; }
+    v.vx = (v.x - x0) / dt; v.vz = (v.z - z0) / dt;
     if (hit && !e) v.want = v.yaw + rand(1.7, 4.6);
     v.stuck = hit && e && hyp(v.vx, v.vz) < 0.8 ? v.stuck + dt : 0; // (a corner in the way: it looks elsewhere for a moment)
     if (v.stuck > 0.5) { v.stuck = 0; v.skip = rand(0.8, 1.6); v.want = v.yaw + rand(1.7, 4.6); }

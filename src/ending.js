@@ -104,9 +104,9 @@ export class Ending {
   layer(to) {
     const G = this.G; for (const r of G.rats.list) r.dead = true; G.rats.list.length = 0;
     G.purr.layer = G.st.layer = to; G.R.setLayer(to); if (to === 'sewer') return;
-    // up in the streets nothing drives through the pictures: no plough, no visitor
+    // up in the streets nothing drives through the pictures: no plough, no visitor (v69: and no neighbor stands in the middle of the road, on his way home or out)
     if (__XMAS__) G.winter.t.on = G.winter.shift = false;
-    for (const e of G.evs.list) if (e.line && !e.home) { if (e.courier) G.evs.home(e); else Object.assign(e, { line: null, state: 'away', z: 1e4, riders: [], awayT: 9 }); }
+    for (const e of G.evs.list) if (e.line || e.path) { if (e.courier) G.evs.home(e); else Object.assign(e, { line: null, path: null, state: 'away', z: 1e4, riders: [], awayT: 9 }); }
   }
   next() {
     const f = this.acts.shift(), G = this.G;
