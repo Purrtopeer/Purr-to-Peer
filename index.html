@@ -30,7 +30,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // the game is doing. Every other error (window errors, promises nobody caught, a shader that doesn't compile) comes in
 // through ppErr.note(). Nothing is stored or sent anywhere: the player copies the details and sends them.
 (function (W, D) {
-  var V = 'v72', // the build number shown in the details: raise it with each delivery
+  var V = 'v76', // the build number shown in the details: raise it with each delivery
     T = {
       head: "Purr-to-Peer couldn't boot on this device. Send these details if you need a fix:", // L-11
       gl: 'WebGL 2 is not available in this browser, so Purr-to-Peer cannot start. Try a recent Safari, Chrome or Firefox.', // L-12
@@ -299,7 +299,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     <div class="card title-card">
       <div class="logo"><svg class="portrait"><use href="#p-cat"/></svg><div><div class="kicker">MESH OS · CHEDDARFORD</div><h1>PURR<span>-TO-</span>PEER</h1></div></div>
       <details class="about"><summary><span class="sub">Somewhere in a different universe…<br>Welcome to Cheddarford…</span><b>ABOUT</b></summary><p>Purr-to-Peer is an action adventure game based on a legend from another universe. You start by controlling Purr, an orange cyborg cat with a fire attitude and an AI partner called Mesh that can control whatever Purr lets it control, drives his van and works alongside him to protect their torn-apart world from cyborgs, genetically engineered rats and those who unleashed hell.</p></details>
-      <div class="diff"><span class="dl">DIFFICULTY</span><div class="dopts"><button data-d="rookie">ROOKIE</button><button data-d="normal" class="on">NORMAL</button><button data-d="hard">HARD</button></div><p class="dd">The game as designed.</p></div>
+      <div class="diff"><span class="dl">DIFFICULTY</span><div class="dopts"><button data-d="rookie" class="on">ROOKIE</button><button data-d="normal">NORMAL</button><button data-d="hard">HARD</button></div><p class="dd"></p></div>
       <div class="btns">
         <button id="t-full" class="primary">START · FULL RUN <small>~35 min + story</small></button>
         <button id="t-quick" class="cyan">QUICK RUN <small>~20 min + story</small></button>
@@ -308,7 +308,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         <div><svg class="ic sun"><use href="#i-sun"/></svg><span><b>Daytime:</b> install nodes on the houses and repair them (stand in the ring), eat catnip, fish and cheese.</span></div>
         <div><svg class="ic moon"><use href="#i-moon"/></svg><span><b>Night:</b> defend the nodes and porches from the Gnawers and wreck their nests and relays. Weapons fire on their own.</span></div>
         <div><svg class="ic sig"><use href="#i-sig"/></svg><span><b>Signal:</b> a working node puts its house on the mesh. At 80%+ its sound keeps rats away and the home leaves Fish &amp; Cheese.</span></div>
-        <div class="keys desk">Desktop: WASD · SPACE pounce · E zoomies on/off · F context · 1-5 items · Q throw/plant · C camera · TAB aim · ` dev</div>
+        <div class="keys desk">Desktop: WASD · SPACE pounce · E zoomies on/off · F context · 1-5 items · Q throw/plant · C camera · TAB aim</div>
         <div class="keys touch">Mobile: drag anywhere to move · buttons on the right</div>
       </div>
     </div>
@@ -338,7 +338,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
       <div class="kicker" id="r-kicker">MESH OS REPORT</div>
       <div class="ribbon"><span id="r-title"></span></div>
       <div class="rank-main">
-        <div class="medal"><small>RANK</small><b id="r-letter">S</b></div>
+        <div class="medal"><small>RANK</small><b id="r-letter">A</b></div>
         <svg class="portrait"><use href="#p-cat"/></svg>
         <div id="r-stats"></div>
       </div>
@@ -349,15 +349,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         <button id="r-endless" class="gold">ENDLESS NIGHT</button>
       </div>
     </div>
-  </div>
-
-  <div id="dev" class="hidden">
-    <div class="dev-title">DEV MENU <small>(` to close)</small></div>
-    <div id="dev-fps" class="dev-fps"></div>
-    <button data-dev="skip">Skip phase</button><button data-dev="warp">Warp surface/sewer</button>
-    <button data-dev="scrap">Fill material</button><button data-dev="kills">+50 kills</button><button data-dev="catnip">+10 catnip</button>
-    <button data-dev="upgrade">Force upgrade</button><button data-dev="god">God mode</button><button data-dev="finale">Start finale</button>
-    <button data-dev="nest">Nests to 20%</button><button data-dev="clear">Kill all rats</button><button data-dev="heal">Full heal</button>
   </div>
 </div>
 <script type="module" src="./src/main.js"></script>

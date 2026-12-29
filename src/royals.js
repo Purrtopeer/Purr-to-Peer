@@ -135,7 +135,7 @@ export class Royals {
   }
   // (v51, 21 Dec, the owner's add-on 7) night 5: the Queen back up after healing brings her brood, and they go for Purr
   brood(b) {
-    const G = this.G, L = this.L(b), n = Math.round(SWARM.brood * G.D.count);
+    const G = this.G, L = this.L(b), n = Math.min(G.rats.room, Math.round(SWARM.brood * G.D.count));
     for (let i = 0; i < n; i++) { const q = this.near(b.x, b.z, 0.9, 2.8, L); G.rats.spawn(i % 3 === 2 ? 'nibbler' : 'gnaw', q.x, q.z, 'surface', { emerge: true }); }
     G.rats.swarm([b.x, b.z, G.purr.x, G.purr.z], SWARM.r, SWARM.t);
     G.say('MESH', `${b.B.name} is back up, and her brood came with her. They're after you!`, { prio: 2, force: true });
@@ -333,6 +333,14 @@ export class Royals {
     G.rats.dawn(); // the Gnawers abandon the streets to defend their Royals
   }
 
+  // (v76) A day once more: every Royal still alive is back in its den, with the health it has, and comes up again when its time comes that night.
+  home() {
+    this.am4 = false;
+    for (const b of Object.values(this.bosses)) if (!b.dead) {
+      this.endAct(b); this.toLayer(b, 'sewer');
+      b.state = 'away'; b.m.root.visible = b.lairOn = b.heal = b.hurtUp = b.flee = b.den = b.covered = b.back = b.hunt = b.patrol = false; b.ward = b.from = null; b.upNight = b.visit = 0;
+    }
+  }
   // Second chance after falling in the finale: the Royals heal back to the health they had when the finale began.
   retryFinale() {
     for (const b of Object.values(this.bosses)) if (!b.dead) { this.endAct(b); b.hp = b.hpFin || b.maxHp; b.state = 'away'; this.toLairNow(b); }
@@ -407,7 +415,7 @@ export class Royals {
     else if (G.mode === 'play' && st.phase === 'night' && !st.endless) {
       const f = st.phaseT / G.phaseLen();
       for (const b of this.kids) {
-        if (b.child > Math.min(st.cycle, 4) || b.dead || b.upNight === st.cycle || f < KID.at[b.child - 1] || b.state === 'dying' || b.state === 'gone') continue;
+        if (b.child > Math.min(st.cycle, 4) || b.dead || b.upNight === st.cycle || f < (st.cycle < 2 ? KID.first : KID.at[b.child - 1]) || b.state === 'dying' || b.state === 'gone') continue;
         b.upNight = st.cycle;
         if (b.layer === 'surface' && b.state !== 'away') { if (b.visit > 0) { b.hunt = true; b.visit = 0; } continue; }
         if (b.layer === 'sewer' && b.state === 'fight') { b.hunt = true; b.patrol = false; continue; } // (v51) already on him below
@@ -614,7 +622,7 @@ export class Royals {
     if (b.phase === 3) G.toast(`${b.B.name} is enraged!`, 'bad');
   }
   summon(b) {
-    if (b.child && this.G.rats.countLayer(b.layer) >= (b.layer === 'surface' ? TUNE.caps.surfaceNight : TUNE.caps.sewer)) { b.cd.summon = 4; return; } // (v51) a child: not past the rat cap where it is
+    if (b.layer === 'surface' ? this.G.rats.room < 5 : b.child && this.G.rats.countLayer(b.layer) >= TUNE.caps.sewer) { b.cd.summon = 4; return; } // (v51) not past the rat cap where it is (below, only a child)
     const G = this.G, sets = b.inherit ? [b.kind, b.kind === 'king' ? 'queen' : 'king'] : [b.kind];
     const k = sets[(b.summons++) % sets.length], two = b.phase >= 2, L = this.L(b);
     const spawn = (type, n) => { for (let i = 0; i < n; i++) { const q = this.near(b.x, b.z, 0.8, 2.4, L); G.rats.spawn(type, q.x, q.z, b.layer, { emerge: true }); } };
@@ -784,7 +792,7 @@ export class Royals {
       case 'volley':
         face(p.x, p.z, 8);
         if (a.t >= a.T) {
-          const n = (b.child ? 7 : 5) + (G.D.extra || 0) + (b.phase >= 3 ? 1 : 0);
+          const n = (b.child ? 7 : 5) + G.D.combo + (b.phase >= 3 ? 1 : 0); // (v76, the owner) one more on Normal and Hard
           for (let i = 0; i < n; i++) { const fl = 0.9 + i * 0.08, q = b.child ? (i % 2 ? p : this.lead(fl, 12, L)) : this.lead(fl, 5, L), o = i > (b.child ? 1 : 0) ? this.near(q.x, q.z, 0.4, 1.6, L) : q; G.combat.acid(b.x, b.z, o.x, o.z, ly, this.dmg(b, 14), null, fl, { quiet: true }); }
           this.recover(b, 0.25, 1);
         }

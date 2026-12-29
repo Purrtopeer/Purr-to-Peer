@@ -9,7 +9,8 @@ const CY = 0x22c8ff, IC = 0x6fb8ff, AM = 0xff7a18, RE = 0xff1a30, VI = 0xb04dff;
 
 // The guns, along +z, the grip under the middle: [metal, light, spinning barrels].
 const base = (g, w, h, l, z) => g.rbox(w, h, l, 0.013, TI, { z, ...M }, 2).rbox(w * 0.8, h * 0.6, l * 0.72, 0.008, GR, { y: -h * 0.42, z: z + 0.01, ...PL })
-  .rbox(0.028, 0.072, 0.034, 0.008, GR, { y: -h * 0.5 - 0.034, z: -0.026, rx: 0.3, ...PL });
+  .rbox(0.022, 0.078, 0.027, 0.008, GR, { y: -0.063, z: -0.026, rx: 0.3, ...PL })
+  .torus(0.0165, 0.0026, TI, { y: -0.044, z: 0.0085, ry: P / 2, ...M }, 6, 18).rbox(0.006, 0.02, 0.005, 0.002, DK, { y: -0.042, z: 0.0, rx: -0.3, ...M }); // (v73) the trigger in its guard
 export function gunKit() {
   const K = {}, make = (k, f) => { const g = new GB(), w = new GB(), s = new GB(); f(g, w, s); K[k] = [g, w, s].map((q) => (q.empty ? null : q.build())); };
   // a submachine gun: short, a ringed barrel, its magazine a glass tube of glowing kibble
@@ -17,8 +18,8 @@ export function gunKit() {
     base(g, 0.054, 0.062, 0.18, 0);
     g.cyl(0.0135, 0.0135, 0.15, GR, { z: 0.15, rx: P / 2, ...M }, 12).cyl(0.021, 0.015, 0.03, TI, { z: 0.226, rx: P / 2, ...M }, 14).rbox(0.032, 0.046, 0.07, 0.01, TI, { y: -0.004, z: -0.118, ...M }).rbox(0.012, 0.016, 0.1, 0.004, GR, { y: 0.039, z: 0.0, ...PL });
     for (let k = 0; k < 3; k++) g.cyl(0.0225, 0.0225, 0.011, TI, { z: 0.112 + k * 0.026, rx: P / 2, ...M }, 16);
-    g.cyl(0.0185, 0.0185, 0.012, GR, { y: -0.05, z: 0.062, rx: 0.16, ...M }, 12).cyl(0.0185, 0.0185, 0.012, GR, { y: -0.112, z: 0.052, rx: 0.16, ...M }, 12);
-    for (let k = 0; k < 4; k++) w.sphere(0.0115, CY, { x: (k % 2 - 0.5) * 0.007, y: -0.062 - k * 0.0135, z: 0.06 - k * 0.002, sz: 0.75 }, 8, 6);
+    g.cyl(0.0185, 0.0185, 0.012, GR, { y: -0.034, z: 0.118, rx: 0.16, ...M }, 12).cyl(0.0185, 0.0185, 0.012, GR, { y: -0.096, z: 0.108, rx: 0.16, ...M }, 12); g.capsule(0.0125, 0.036, GR, { y: -0.058, z: 0.055, rx: -0.12, ...PL }, 6, 14).cyl(0.0165, 0.0165, 0.006, TI, { y: -0.087, z: 0.061, rx: -0.12, ...M }, 14); // (v73) and a post for his other hand
+    for (let k = 0; k < 4; k++) w.sphere(0.0115, CY, { x: (k % 2 - 0.5) * 0.007, y: -0.046 - k * 0.0135, z: 0.116 - k * 0.002, sz: 0.75 }, 8, 6);
     w.box(0.0555, 0.0045, 0.13, CY, { y: 0.01, z: 0.002 }).sphere(0.0105, CY, { z: 0.24 }, 8, 6);
   });
   // a scatter gun: a mouth as wide as his grin with five emitters, a fish's backbone along the top and its tail for a stock
@@ -28,13 +29,14 @@ export function gunKit() {
     for (let k = 0; k < 5; k++) for (const s of [-1, 1]) g.rbox(0.05 - k * 0.0045, 0.006, 0.009, 0.0025, 0xeef2f4, { x: s * (0.024 - k * 0.002), y: 0.033, z: 0.07 - k * 0.032, ry: s * 0.45, rz: -s * 0.24, ...M });
     for (const s of [-1, 1]) g.rbox(0.052, 0.009, 0.026, 0.004, 0xeef2f4, { x: s * 0.018, y: 0.034, z: -0.118, ry: -s * 0.75, ...M });
     for (let k = -2; k <= 2; k++) w.rbox(0.016, 0.026, 0.006, 0.002, IC, { x: k * 0.0255, z: 0.143 });
+    g.rbox(0.05, 0.034, 0.074, 0.012, GR, { y: -0.042, z: 0.05, ...PL }, 2); for (let k = 0; k < 4; k++) g.rbox(0.053, 0.026, 0.006, 0.003, TI, { y: -0.046, z: 0.026 + k * 0.016, ...M });
     w.box(0.0895, 0.004, 0.11, IC, { y: 0.004, z: 0.0 });
   });
   // a rotary machine gun: six barrels that spin up, a drum with a glowing hairball in a cage
   make('hairball', (g, w, s) => {
     base(g, 0.06, 0.06, 0.11, -0.055);
     g.cyl(0.043, 0.047, 0.055, GR, { z: 0.02, rx: P / 2, ...M }, 20).cyl(0.049, 0.049, 0.01, TI, { z: -0.008, rx: P / 2, ...M }, 20).cyl(0.0455, 0.0455, 0.008, TI, { z: 0.048, rx: P / 2, ...M }, 20)
-      .tube([[0, 0.034, -0.09], [0, 0.068, -0.07], [0, 0.07, -0.02], [0, 0.043, 0.004]], 0.007, GR, { m: T.plastic }, 14, 8);
+      .tube([[0, 0.034, -0.05], [0, 0.074, -0.036], [0, 0.08, 0.02], [0, 0.074, 0.052], [0, 0.04, 0.056]], 0.0085, GR, { m: T.plastic }, 18, 10);
     for (let k = 0; k < 6; k++) { const a = (k / 6) * 2 * P; s.cyl(0.0085, 0.0085, 0.2, 0x4a5058, { x: Math.cos(a) * 0.024, y: Math.sin(a) * 0.024, z: 0.15, rx: P / 2, ...M }, 8); }
     for (const z of [0.09, 0.165, 0.238]) s.cyl(0.0355, 0.0355, 0.009, TI, { z, rx: P / 2, ...M }, 18);
     for (let k = 0; k < 3; k++) g.torus(0.034, 0.0035, TI, { x: 0.052, y: -0.022, z: -0.02, ry: k * 1.05, ...M }, 5, 18);
@@ -45,6 +47,7 @@ export function gunKit() {
     base(g, 0.044, 0.052, 0.2, -0.02);
     for (const s of [-1, 1]) g.rbox(0.015, 0.017, 0.26, 0.004, GR, { y: s * 0.0185, z: 0.19, ...M });
     for (const z of [0.09, 0.18, 0.27]) g.rbox(0.028, 0.06, 0.014, 0.005, TI, { z, ...M });
+    g.rbox(0.036, 0.026, 0.12, 0.01, GR, { y: -0.03, z: 0.125, ...PL }, 2);
     g.cyl(0.0135, 0.0165, 0.1, GR, { y: 0.058, z: 0.01, rx: P / 2, ...M }, 14).rbox(0.01, 0.022, 0.05, 0.003, GR, { y: 0.038, z: 0.005, ...M }).rbox(0.024, 0.056, 0.03, 0.007, TI, { y: -0.01, z: -0.166, ...M }).rbox(0.016, 0.014, 0.06, 0.004, GR, { y: 0.006, z: -0.13, ...PL });
     w.cyl(0.0062, 0.0062, 0.27, RE, { z: 0.185, rx: P / 2 }, 10).sphere(0.0125, RE, { z: 0.326 }, 10, 8).cyl(0.0115, 0.0115, 0.004, RE, { y: 0.058, z: 0.061, rx: P / 2 }, 12).box(0.0455, 0.0045, 0.12, RE, { y: 0.008, z: -0.03 });
   });
@@ -53,16 +56,20 @@ export function gunKit() {
 // Which of the four he holds: the one with the highest level (the first of them if equal).
 export function heldGun(W) { let k = 'kibble'; for (const q of ['fishbone', 'hairball', 'laser']) if ((W[q] || 0) > (W[k] || 0)) k = q; return k; }
 
+// (v73) Where his paw takes hold of each: the wrist's place in the gun's space, the way the paw points, how its palm lies (a post, the pump
+// under the front, the handle over the motor, the hand guard; the second blaster's own grip). The metal hand is always on the trigger.
+export const HOLD = { kibble: [0.016, -0.054, 0.031, -0.62, -0.3, 0.72, 0.2], fishbone: [0.022, -0.042, 0.031, -0.62, -0.3, 0.72, 0.2], hairball: [0.0235, 0.082, 0.0025, -0.75, -0.2, 0.6, -0.8], laser: [0.02, -0.035, 0.065, -0.6, -0.2, 0.77, 0.2], twin: [0.078, -0.058, -0.049, -0.3, -0.3, 0.9, 0.2] };
+
 // What carries the guns he isn't holding (bind pose, metal and light): a jointed arm from his pack to each shoulder and a bracket on the
 // belt at his left hip; last, the spare Antimatter Treats clipped to the belt. MOUNT: where each of the three guns sits.
-export const MOUNT = [[-0.224, 0.578, -0.04], [0.224, 0.578, -0.04], [0.192, 0.302, -0.012]];
+export const MOUNT = [[-0.244, 0.578, -0.04], [0.244, 0.578, -0.04], [0.192, 0.302, -0.012]];
 export function mountKit() {
   const link = (g, a, b, w, h, c) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d); g.rbox(w, h, l, 0.004, c, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2, ry: Math.atan2(d[0], d[2]), rx: -Math.asin(d[1] / l), order: 'YXZ', ...M }, 2); };
   const arm = (s) => {
-    const g = new GB(), w = new GB(), A = [s * 0.034, 0.492, -0.126], E = [s * 0.15, 0.566, -0.152], H = [s * 0.222, 0.534, -0.052];
+    const g = new GB(), w = new GB(), A = [s * 0.034, 0.492, -0.126], E = [s * 0.15, 0.566, -0.152], H = [s * 0.242, 0.534, -0.052];
     link(g, A, E, 0.013, 0.021, TI); link(g, E, H, 0.012, 0.018, TI);
     for (const [q, r] of [[A, 0.0165], [E, 0.0155], [H, 0.0135]]) { g.cyl(r, r, 0.026, GR, { x: q[0], y: q[1], z: q[2], ...M }, 18).cyl(r * 0.55, r * 0.55, 0.031, TI, { x: q[0], y: q[1], z: q[2], ...M }, 14); w.torus(r + 0.0006, 0.0016, AM, { x: q[0], y: q[1], z: q[2], rx: P / 2 }, 5, 20); }
-    g.tube([[A[0], A[1] + 0.012, A[2] - 0.012], [s * 0.09, 0.553, -0.166], [E[0], E[1] + 0.014, E[2] - 0.008]], 0.0032, DK, PL, 12, 6).tube([[E[0], E[1] + 0.014, E[2] - 0.004], [s * 0.205, 0.58, -0.115], [H[0], H[1] + 0.022, H[2] - 0.03]], 0.0032, DK, PL, 12, 6); // (its cables)
+    g.tube([[A[0], A[1] + 0.012, A[2] - 0.012], [s * 0.09, 0.553, -0.166], [E[0], E[1] + 0.014, E[2] - 0.008]], 0.0032, DK, PL, 12, 6).tube([[E[0], E[1] + 0.014, E[2] - 0.004], [s * 0.215, 0.58, -0.115], [H[0], H[1] + 0.022, H[2] - 0.03]], 0.0032, DK, PL, 12, 6); // (its cables)
     g.cyl(0.0075, 0.0095, 0.03, GR, { x: H[0], y: H[1] + 0.018, z: H[2] + 0.006, ...M }, 12);
     return [g.build(), w.build()];
   };

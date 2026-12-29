@@ -5,7 +5,7 @@ import { GB } from './geo.js';
 import { sculpt, srgbLin as C, mixc, onSurface, ss, sat, sU, sX, E, S, K, vn } from './sdf.js';
 import { Skel, Tail, skinGeo, gearGeo, gearSkin, furSkin, shellMesh, eyePair, frame } from './rig.js';
 import { cyberArm2, headsetGeo, cuffGeo, bandOn, taperTube } from './creatures.js';
-import { gunKit, heldGun, mountKit, MOUNT } from './guns.js';
+import { gunKit, heldGun, mountKit, MOUNT, HOLD } from './guns.js';
 import { glowMat, hdr, T, worldMat } from './gfx.js';
 import { angDiff, clamp, damp, rand } from './util.js';
 import { PAL, TUNE } from './config.js';
@@ -184,7 +184,7 @@ function paint(p, n) {
     else if (y < 0.235 || arm) {
       const v = arm ? hypot(ax - SH[0], y - SH[1]) : (0.25 - y) * 1.1;
       dk = bar(sin(v * 105 + w * 3.5), 0.42, 0.85) * (n[2] < 0.75 ? 1 : 0.4);
-      const low = arm ? ss(0.35, 0.323, y + (0.234 - ax) * 0.4) : ss(0.072, 0.05, y + w * 0.02);
+      const low = arm ? ss(0.374, 0.35, y + (0.234 - ax) * 0.4) : ss(0.072, 0.05, y + w * 0.02);
       wh = arm ? low : max(low, bib * ss(0.17, 0.24, y + w * 0.06)); len = 0.52 - 0.32 * low;
       wh = max(wh, ss(-0.45, -0.95, (x > 0 ? 1 : -1) * n[0]) * 0.55 * ss(0.03, 0.08, y)); // the inside of the limbs is pale
     } else {
@@ -275,7 +275,7 @@ export function makePurr(lite) {
   const M = { root, rig, sk }, lit = worldMat({ char: 1 }), glowM = (M.glowM = glowMat({ color: hdr(PAL.cyan, 2.6) }));
   const add = (par, g, m, sh = true) => { const me = new Mesh(g, m); me.castShadow = sh; me.receiveShadow = !lite; par.add(me); return me; };
   // the cat himself, and his coat
-  const F = (M.fur = furSkin({ sk, len: 0.0205, f1: 150, f2: 560, root: 0.62, tip: 0.3, rough: 0.74, rim: 0xffd2a0, rimK: 0.12, spec: 0.8, F: FURSH, physical: !lite, sheen: 0x9a6a3a }));
+  const F = (M.fur = furSkin({ sk, len: 0.0205, f1: 150, f2: 560, root: 0.62, tip: 0.3, rough: 0.74, rim: 0xffd2a0, rimK: 0.12, spec: 0.8, F: { ...FURSH, uArm: { value: sk.T.slice(sk.id.aUL, sk.id.aUL + 3) }, uArmI: { value: sk.id.aFL } }, physical: !lite, sheen: 0x9a6a3a }));
   const body = add(rig, geo, F.base); body.customDepthMaterial = F.depth;
   M.coat = shellMesh(sgeo, F, 1); M.coat.receiveShadow = !lite; rig.add(M.coat);
   // his gear: the harness and the belt laid on his body, the buckle, two pouches and the pack
@@ -308,7 +308,7 @@ export function makePurr(lite) {
   // the cyborg arm: its two parts ride on the arm's bones, turned to lie along them
   const AD = new Vector3(0, -1, 0), AF = new Vector3(0, 0, 1);
   const alongBone = (k, s, w = s) => { const i = sk.id[k], g = new Group(), d = sk.E[i].clone().sub(sk.P[i]); frame(g.quaternion, AD, AF, d, AF); g.scale.set(w, s, w); on(k).add(g); return g; };
-  cyberArm2(alongBone('aUR', 1.08, 1.36), alongBone('aFR', 0.98, 1.3), add, glowM, -1);
+  cyberArm2(alongBone('aUR', 1.08, 1.36), alongBone('aFR', 0.98, 1.3), add, glowM, -1, 0, 1.1);
   // (v51) Shuriken Stars: a launcher cuff round each forearm (shown while he has the weapon): gunmetal with steel rims, a
   // cyan ring and a slim launcher pod along the back of the wrist, the stars leaving from its end (`starMuzzles`)
   M.bracelets = []; M.starMuzzles = [];
@@ -406,8 +406,9 @@ export function posePurr(G, M, dt) {
   const lean = (0.07 + 0.2 * A * lz + S.lean) * u, tw = twist * u, st1 = sin(C2 * F) * A * u;
   const twH = tw * 0.2 + st1 * 0.16 * lz, sq = stuck ? sin(t * 17) * 0.16 : 0, wk = rep ? 0.16 : 0;
   sk.r('hips', lean * 0.35 + q * (1.56 - 0.24 * flex) + (held ? 0.1 : 0), twH + sq * 0.4, roll + S.sway * 0.03 * u + S.roll * (q * 0.6 + 0.25 * u));
-  sk.r('belly', lean * 0.4 + wk * 0.6 + q * (0.05 + 0.24 * flex) - 0.03 * u, tw * 0.35 - st1 * 0.12 * lz + sq + yawR * 0.02 * q, -roll * 0.9 - S.sway * 0.035 * u + S.roll * 0.4 * u);
-  sk.r('chest', lean * 0.3 + wk + q * (0.03 + 0.2 * flex) + br * 0.012 * u - kick * 0.05 * u, tw * 0.45 - st1 * 0.14 * lz + sq + yawR * 0.03 * q, -roll * 0.5);
+  const W = U.weapons, hg = heldGun(W), two = hg === 'kibble' && W.kibble >= 6 ? 1 : 0, own = hold * (1 - two), bd = -0.38 * own; // (v73) a gun for both hands: his left shoulder comes forward, so the paw reaches its front
+  sk.r('belly', lean * 0.4 + wk * 0.6 + q * (0.05 + 0.24 * flex) - 0.03 * u, tw * 0.35 - st1 * 0.12 * lz + sq + yawR * 0.02 * q + bd * 0.4, -roll * 0.9 - S.sway * 0.035 * u + S.roll * 0.4 * u);
+  sk.r('chest', lean * 0.3 + wk + q * (0.03 + 0.2 * flex) + br * 0.012 * u - kick * 0.05 * u, tw * 0.45 - st1 * 0.14 * lz + sq + yawR * 0.03 * q + bd * 0.6, -roll * 0.5);
   sk.fk();
   // his head stays level and looks where he wants; the neck shares the way there
   const hI = sk.id.head, nI = sk.id.neck, cI = sk.id.chest;
@@ -441,23 +442,22 @@ export function posePurr(G, M, dt) {
   // the blaster: at the ready across his body, up to his eye line and on the target when he fires; on all fours it rides on
   // the pack's plate. It swings from one to the other over his shoulder
   const rdy = damp(S.rdy ?? 1, firing || moving ? 1 : 0, firing ? 16 : 5, dt); S.rdy = rdy;
-  const gy = sm(rdy), hx = lerp(0.02, 0, gy) + bobU * 0.4;
-  V2.set(hx, lerp(0.352, 0.398, gy), lerp(0.158, 0.171, gy) - kick * 0.03); sk.at(cI, V2.x, V2.y, V2.z, V2);
-  QB.setFromEuler(EU.set(lerp(0.42, 0.015, gy) - kick * 0.1 + br * 0.01, tw + lerp(0.55, 0, gy) * u, S.roll * 0.3 + lerp(0.12, 0, gy), 'YXZ'));
+  const gy = sm(rdy);
+  V2.set(lerp(-0.045, -0.062, gy) * (1 - two) + bobU * 0.4, lerp(0.38, 0.41, gy), 0.127 - kick * 0.03).applyAxisAngle(YUP, -bd); sk.at(cI, V2.x, V2.y, V2.z, V2); // (v73: at his right side)
+  QB.setFromEuler(EU.set(lerp(0.37, 0.015, gy) - kick * 0.1 + br * 0.01, tw + lerp(0.43, 0, gy) * u, S.roll * 0.3 + lerp(0.1, 0, gy), 'YXZ'));
   V3.set(0.004, lerp(0.24, 0.345, u), -0.16); sk.at(cI, V3.x, V3.y, V3.z, V3); QT.copy(sk.Q[cI]).multiply(SL);
   GUN.p.copy(V3).lerp(V2, hold); { const over = 4 * hold * (1 - hold); GUN.p.x -= 0.11 * over; GUN.p.y += 0.07 * over; } GUN.q.slerpQuaternions(QT, QB, hold);
   M.blaster.position.copy(GUN.p); M.blaster.quaternion.copy(GUN.q); M.blaster.scale.setScalar(lerp(0.82, 1, hold));
   // (v58) which gun it is, one in each hand once the Kibble Blasters are twins; its lights flare at a shot, the rotary's barrels spin up
-  const W = U.weapons, hg = heldGun(W), two = hg === 'kibble' && W.kibble >= 6 ? 1 : 0;
   for (const k in M.guns) M.guns[k].visible = k === hg;
-  M.guns.kibble.position.x = -0.058 * two; M.twin.visible = !!two; M.twin.position.x = 0.058;
+  M.guns.kibble.position.x = -0.07 * two; M.twin.visible = !!two; M.twin.position.x = 0.07;
   M.gunM.color.setScalar(1.5 + 0.2 * sin(t * 3) + 3 * kick);
   S.sp = damp(S.sp || 0, hg === 'hairball' && firing ? 34 : 0, firing ? 9 : 1.6, dt); M.spin.rotation.z += S.sp * dt;
   // the guns on his shoulders and his hip: each on its own target, straight ahead when it has none
-  const own = ['laser', 'hairball', 'kibble', 'fishbone'].filter((k) => W[k] && k !== hg);
-  M.mounts.forEach((g, i) => (g.visible = i < 3 ? i < own.length : !!W.bomb));
+  const more = ['laser', 'hairball', 'kibble', 'fishbone'].filter((k) => W[k] && k !== hg);
+  M.mounts.forEach((g, i) => (g.visible = i < 3 ? i < more.length : !!W.bomb));
   for (const k in M.side) {
-    const o = M.side[k], i = own.indexOf(k), sh = GA[k], s = i ? 1 : -1; o.g.visible = i >= 0;
+    const o = M.side[k], i = more.indexOf(k), sh = GA[k], s = i ? 1 : -1; o.g.visible = i >= 0;
     if (i < 0) { M.muz[k] = null; o.i = -1; continue; }
     const live = sh && t - sh[1] < 0.9 && t >= sh[1]; let a = live ? angDiff(S.yaw, sh[0]) * s : 0; // (a: outwards; inwards his head is in the way)
     if (a < -0.55) a = a < -2.0 ? 2.9 : -0.55; else if (a > 2.9) a = 2.9; a *= s;
@@ -473,10 +473,11 @@ export function posePurr(G, M, dt) {
   if (M.belt.n !== nw) { M.belt.n = nw; const c = M.belt.col; M.belt.at.forEach(([a, b], i) => { for (let j = a; j < b; j++) i < nw ? c.setXYZ(j, 2.6, 0.46, 0) : c.setXYZ(j, 0.035, 0.022, 0.016); }); c.needsUpdate = true; }
 
   // the arms: hands on the blaster; or front legs; or kneading at the node; or a wash
+  const H = HOLD[two ? 'twin' : hg];
   for (let i = 0; i < 2; i++) {
     const s = i ? -1 : 1, U0 = sk.id[i ? 'aUR' : 'aUL'], o = step(F + oF[i], duty), W = U0 + 2, a = o.a * A;
     // (the shoulder blade glides with the leg)
-    sk.o[U0].set(0, 0, 0); if (q > 0.02) sk.o[U0].set(-s * 0.03 * q, 0.026 * a * q * lz, 0.012 * q);
+    sk.o[U0].set(0.006, 0, 0.036).multiplyScalar(i ? 0 : own); if (q > 0.02) sk.o[U0].set(-s * 0.03 * q, 0.026 * a * q * lz, 0.012 * q);
     sk.one(U0);
     // on the ground
     V0.set(s * lerp(0.066, 0.055, gait) + px * a, 0.032 + (i ? 0.012 : 0) + o.y * lift * A, sk.T[U0].z * 0.0 + sk.o[0].z + 0.225 + pz * a);
@@ -487,18 +488,20 @@ export function posePurr(G, M, dt) {
     if (rep) { const kn = sin(t * 7.5 + i * PI); V1.set(s * 0.06, 0.36 + 0.022 * kn, 0.182 + 0.034 * kn); sk.at(cI, V1.x, V1.y, V1.z, V1); V0.lerp(V1, u); wrist = 0.4 + 0.4 * kn; }
     else if (held) { V0.set(s * (0.135 + 0.03 * sin(t * 12 + i)), 0.5 + 0.06 * sin(t * 14 + i * 2), 0.1); }
     else if (u > 0.01) {
-      if (two) V1.set(i ? -0.064 : 0.064, -0.066, -0.05); else if (i) V1.set(-0.05, -0.02, 0.0); else V1.set(0.016, -0.066, -0.052); // the metal hand under the barrel, the paw round the grip (v58: or a grip in each)
+      if (i) V1.set(-0.027 - 0.07 * two, -0.055, -0.021); else V1.set(H[0], H[1], H[2]); // (v73) the metal hand closes round the grip, one finger on the trigger; the paw takes the gun where it is meant to be taken (HOLD)
       V1.applyQuaternion(GUN.q).add(GUN.p);
       if (!i && S.wash > 0.01) { V2.set(0.064, 0.044 + sin(t * 9) * 0.014, 0.15).applyQuaternion(QH).add(sk.T[hI]); V1.lerp(V2, S.wash); }
       if (hold < 0.98) { V2.set(s * 0.12, 0.33, 0.045); sk.at(cI, V2.x, V2.y, V2.z, V2); V1.lerp(V2, 1 - hold); }
       V0.lerp(V1, u);
     }
     VP.set(s * lerp(0.12, 1, u), lerp(0.1, -0.32, u), lerp(-1, -0.4, u)).normalize();
+    const own1 = i ? hold : own * (1 - S.wash); if (own1 > 0.01) { V3.set(i ? -0.5 : 0.72, i ? -0.45 : -0.58, i ? -0.8 : 0.34).applyQuaternion(sk.Q[cI]); VP.lerp(V3, own1).normalize(); }
     sk.ik(U0, V0, VP, BACK);
+    if (i && hold > 0.01) { V1.copy(sk.P[W]).sub(sk.P[W - 1]); V2.copy(sk.T[W]).sub(sk.T[W - 1]); V3.set(1, 0, 0).applyQuaternion(GUN.q); frame(QB, V1, FWD, V2, V3); sk.Q[W - 1].slerp(QB, hold); } // (its palm against the grip)
     // the paw: flat on the ground and rolling off it, or closed on the grip
     V1.copy(sk.E[W]).sub(sk.P[W]).normalize(); V2.set(s * 0.05, -0.36 - 0.9 * wrist, 0.93).normalize(); V3.set(0, 1, 0.3);
     frame(QA, V1, FWD, V2, V3);
-    if (u > 0.01 && !rep) { V2.set(-s * 0.35, 0.3, 0.88).applyQuaternion(S.wash > 0.3 && !i ? QH : GUN.q); if (S.wash > 0.3 && !i) V2.set(-0.5, 0.75, -0.2); V3.set(s, 0.2, 0.2); frame(QB, V1, FWD, V2.normalize(), V3); QA.slerp(QB, u); }
+    if (u > 0.01 && !rep) { if (S.wash > 0.3 && !i) { V2.set(-0.5, 0.75, -0.2); V3.set(s, 0.2, 0.2); } else { V2.set(H[3], H[4], H[5]).applyQuaternion(GUN.q); V3.set(-0.5, H[6], -0.3).applyQuaternion(GUN.q); } frame(QB, V1, FWD, V2.normalize(), V3); QA.slerp(QB, u); }
     else if (rep) { V2.set(0, -0.35, 0.94); frame(QA, V1, FWD, V2, V3); }
     sk.Q[W].copy(QA);
   }

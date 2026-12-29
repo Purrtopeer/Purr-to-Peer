@@ -136,10 +136,12 @@ export function furSkin(o) {
   const patch = (m, shell, key) => {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${SKIN_V}\nuniform float uLen, uNL, uTime; uniform vec3 uWind;${fx ? ' uniform vec4 uFurSh;' : ''} varying vec3 vOP, vFl; varying vec4 vS; varying float vLay;`)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${SKIN_V}\nuniform float uLen, uNL, uTime; uniform vec3 uWind;${fx ? ' uniform vec4 uFurSh; uniform vec3 uArm[3]; uniform float uArmI;\nfloat cap(vec3 p, vec3 a, vec3 b) { b -= a; p -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0.0, 1.0)); }' : ''} varying vec3 vOP, vFl; varying vec4 vS; varying float vLay;`)
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nkIn(); objectNormal = normalize(kN(objectNormal)); vec3 kF = kN(aF.xyz);')
         .replace('#include <color_vertex>', 'vColor = vec4(color.rgb * color.rgb, 1.0);')
-        .replace('#include <begin_vertex>', `vec3 transformed = kP(position); vOP = position; vS = aS; vLay = 0.0;
+        .replace('#include <begin_vertex>', `vec3 transformed = kP(position); vOP = position; vS = aS; vLay = 0.0;${fx ? `
+        // (v73) his own arm darkens the fur behind it (not itself), so it stands out from his body
+        vS.z *= 1.0 - 0.82 * dot(aW, step(1.5, abs(aB - uArmI))) * smoothstep(0.135, 0.055, min(cap(transformed, mix(uArm[0], uArm[1], 0.4), uArm[1]), cap(transformed, uArm[1], uArm[2])));` : ''}
         ${shell ? `{ float l = (float(gl_InstanceID) + 1.0) / uNL, L = (uLen${fx ? ' * (1.0 + uFurSh.x)' : ''}) * aS.y; vLay = l;
           vec3 bend = kF * 1.9 + uWind + vec3(0.0, -0.25, 0.0);
           transformed += (objectNormal * l * (1.0 - 0.36 * l) + bend * l * l * 0.62) * L; }` : ''}

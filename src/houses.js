@@ -306,7 +306,7 @@ function houseTemplate(tpl) {
     for (const u of [-4.75, 0.0, 2.55, 4.65]) windowAt(b, gl, F, u, yl, 1.2, 1.55, { sh: true, box: u > 2 });
     for (const u of [-4.75, -2.6, 0.0, 2.55, 4.65]) windowAt(b, gl, F, u, yu, 1.05, 1.35, { sh: true });
     for (const u of [2.1, 2.55, 3, 4.2, 4.65, 5.1]) posts.push(u, D / 2, 0.55); // (the flower boxes at head height)
-    porch(b, -5.75, 5.75, 2.3, doorU);
+    porch(b, -5.75, 1.326, 2.3, doorU); // (v75: it ends beside the driveway; the cars stood in its railing)
     ye = gableRoof(b, W, D / 2, TOP, 2.5, 0.5, 0.4);
     for (const x of [-2.9, 2.9]) dormer(b, gl, x, D / 2 - 1.55, TOP + 0.42);
     chimney(b, 4.3, -1.6, TOP - 1, TOP + 3.3);
@@ -359,7 +359,7 @@ function houseTemplate(tpl) {
   { const p = Bk(1.35, BASE + 4.12 - 0.62, 0.22); b.rbox(0.66, 0.42, 0.5, 0.03, 0xd8dadc, { x: p.x, y: p.y, z: p.z, ry: p.ry, m: T.metal }); }
   // boxes (local, [x0, y0, z0, x1, y1, z1]) that decide whether this house hides Purr: walls, roof, porch roof
   const body = b.build(); body.computeBoundingBox();
-  const porchRoof = tpl === 0 ? [-6.1, 2.6, D / 2, 6.1, 4.0, D / 2 + 2.9] : tpl === 1 ? [doorU - 1.4, 2.8, D / 2, doorU + 1.4, 4.3, D / 2 + 2.2] : [-6.1, 2.6, D / 2, -0.2, 4.0, D / 2 + 2.9];
+  const porchRoof = tpl === 0 ? [-6.1, 2.6, D / 2, 1.7, 4.0, D / 2 + 2.9] : tpl === 1 ? [doorU - 1.4, 2.8, D / 2, doorU + 1.4, 4.3, D / 2 + 2.2] : [-6.1, 2.6, D / 2, -0.2, 4.0, D / 2 + 2.9];
   const boxes = { wall: [-W / 2 - 0.3, 0, -D / 2 - 0.3, W / 2 + 0.3, TOP, D / 2 + 0.3], /* (v52: a corner that covers half of him counts) */ roof: [-W / 2 - 0.6, TOP - 0.3, -D / 2 - 0.6, W / 2 + 0.6, body.boundingBox.max.y, D / 2 + 0.6], porch: porchRoof };
   return { body, glass: gl.build(), glow: lg.build(), flowerBoxes: b.flowerBoxes || [], boxes, posts, rails };
 }

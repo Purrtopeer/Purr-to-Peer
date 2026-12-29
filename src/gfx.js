@@ -344,28 +344,24 @@ export function radialTexture(stops = [[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(2
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 function rnd32(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-// Fir branch: a twig with dense needles, alpha-cut. Drawn pointing up (+v) from the bottom centre.
+// Fir branch, drawn pointing up (+v) from the bottom centre, alpha-cut. (v74) Fine
+// needles along a twig and its thirty side twigs, and clumps of snow on them: these are the only thing with red in it, so the shader knows them (foliageMat).
 export function firBranchTexture() {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rnd32(11);
-  const twig = (x0, y0, ang, len, wid, depth) => {
-    const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
-    // needles along the twig
-    const n = Math.floor(len / 2.6);
-    for (let i = 0; i < n; i++) {
-      const t = i / n, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t, nl = (18 + r() * 10) * (1 - t * 0.55) * (depth ? 0.75 : 1);
-      for (const s of [-1, 1]) {
-        const a = ang + s * (0.75 + r() * 0.35) - 0.25;
-        const l = 50 + r() * 30, k = 0.55 + r() * 0.45;
-        g.strokeStyle = `rgb(${(l * 0.55 * k + 14) | 0},${(l * k + 46) | 0},${(l * 0.5 * k + 22) | 0})`;
-        g.lineWidth = 2.1 + r() * 0.8;
-        g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * nl, py + Math.sin(a) * nl); g.stroke();
-      }
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = rnd32(11), D = [];
+  const twig = (x0, y0, ang, len, wid, to, sn) => {
+    const cx = Math.cos(ang) * len, cy = Math.sin(ang) * len, n = len / 1.4;
+    g.strokeStyle = '#4a3826'; g.lineWidth = wid; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + cx, y0 + cy); g.stroke();
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+      const t = i / n, a = ang + s * (0.5 + r() * 0.5), l = 45 + r() * 80, nl = (10 + r() * 7) * (1 - t * 0.3), x = x0 + cx * t, y = y0 + cy * t;
+      g.strokeStyle = `rgb(${(l * 0.55 + 6) | 0},${(l + 26) | 0},${(l * 0.6 + 14) | 0})`; g.lineWidth = 1.7;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * nl, y + Math.sin(a) * nl); g.stroke();
+      if (t < to && r() < 0.4 + 0.35 * Math.sin(t * 37)) D.push([x + (r() - 0.5) * sn * 2.4, y + (r() - 0.5) * sn * 2.4, sn * (0.4 + r() * 0.6)]);
     }
-    g.strokeStyle = '#4a3523'; g.lineWidth = wid; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-    if (depth < 1) for (let i = 1; i < 6; i++) { const t = i / 6.5, s = i % 2 ? 1 : -1; twig(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, ang + s * (0.62 + r() * 0.2), len * (0.42 - t * 0.2), wid * 0.5, depth + 1); }
   };
   g.lineCap = 'round';
-  twig(S / 2, S - 6, -Math.PI / 2, S * 0.94, 6, 0);
+  for (let i = 0; i < 30; i++) { const t = 0.03 + i / 32; twig(S / 2, S * (1 - t * 0.96), -1.57 + (i % 2 ? 1 : -1) * (0.72 + r() * 0.3 - t * 0.15), S * (0.46 - 0.36 * t) * (0.75 + r() * 0.4), 4, 0.35 + r() * 0.5, 5.5); }
+  twig(S / 2, S - 4, -1.57, S * 0.96, 8, 0.86, 11);
+  g.fillStyle = '#fff'; for (const [x, y, q] of D) { g.beginPath(); g.arc(x, y, q, 0, 7); g.fill(); }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // Broadleaf cluster: many overlapping leaves with veins and light/shade variation.

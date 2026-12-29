@@ -33,6 +33,16 @@ class Cards {
     }
     const v = this.vc; this.idx.push(v, v + 1, v + 2, v, v + 2, v + 3); this.vc += 4;
   }
+  // (v74) a spray of twigs: a card folded along its middle. b: its foot, A: along it, W: to its sides, dy: how far the sides hang, colours at its foot and
+  // its tip, o: the way out of the crown (for the light)
+  spray(b, A, W, dy, c0, c1, o) {
+    for (const f of [0, 1]) for (const s of [0, -1, 1]) {
+      this.p.push(b[0] + A[0] * f + W[0] * s, b[1] + A[1] * f - dy * s * s, b[2] + A[2] * f + W[2] * s);
+      this.n.push(...norm([o[0] + W[0] * s, o[1], o[2] + W[2] * s])); this.uv.push(0.5 + s / 2, f); this.c.push(...(f ? c1 : c0));
+    }
+    for (const i of [0, 2, 5, 0, 5, 3, 0, 4, 1, 0, 3, 4]) this.idx.push(this.vc + i);
+    this.vc += 6;
+  }
   build() {
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(this.p, 3));
@@ -80,7 +90,7 @@ function forRect(x0, z0, x1, z1, fn) {
 // trees open the same see-through hole as the houses (gfx.js)
 const addDither = (sh) => addHole(sh, '0.0');
 function foliageMat(map, o = {}) {
-  const m = new MeshStandardMaterial({ map, alphaTest: 0.42, side: DoubleSide, vertexColors: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.7 });
+  const m = new MeshStandardMaterial({ map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, vertexColors: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.7 });
   const wind = { value: o.wind ?? 1 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.time; sh.uniforms.uWind = wind; sh.uniforms.uSunDir = U.sun;
@@ -137,22 +147,26 @@ function firTree(cards, trunk, x, z, h, tint = 0) {
     cards.card([x, h * 0.9, z], [0, h * 0.14, 0], [Math.cos(a) * 0.35 * k, 0, Math.sin(a) * 0.35 * k], lin(1), [x, h * 0.85, z]);
   }
 }
-// Christmas edition (v29): every tree a full conical fir or blue spruce: cards in tiers, an outer layer and a shorter
-// inner one to fill it, the tips lifting a little, upright sprigs at the top. b: base radius factor, tiers: detail
-// (28 for the Christmas tree, 16 in town, 11 out of town), tint: needles (deep green firs, silvery blue spruces).
-const XFIR = [0.74, 1, 0.76], XSPRUCE = [0.66, 0.9, 1.15];
-function conifer(c, tr, x, z, h, b, tiers, tint, rr = rnd) {
-  const up = tiers < 28 ? 0.5 : 0, k = h / 10.5, Y = (u) => h * (0.12 + 0.82 * u), Rt = (u) => b * k * Math.pow(1 - u, 0.95) + 0.35 * k;
-  tr.cyl(0.09 * k, 0.3 * k, h * 0.84, 0x77706a, { x, y: h * 0.42, z, m: T.bark }, 8);
-  for (let i = 0; i < tiers; i++) {
-    const u = i / (tiers - 1), y = Y(u), R0 = Rt(u), n = Math.round(((12 + 26 * (1 - u)) * tiers) / 28);
-    for (let j = 0; j < n * 1.5; j++) {
-      const inner = j >= n, a = (j / n) * P * 2 + i * 0.61 + (inner ? 0.4 : 0) + rr() * 0.3, dir = norm([Math.cos(a), -0.05 - 0.22 * (1 - u) + rr() * 0.08 + up * u, Math.sin(a)]), len = R0 * (inner ? 0.62 : 1.02 + rr() * 0.15);
-      c.card([x + dir[0] * 0.1 * k, y - (inner ? 0.25 * k : 0), z + dir[2] * 0.1 * k], scale(dir, len), scale(norm([-Math.sin(a), up ? (j % 2 ? 0.65 : -0.65) : 0.12, Math.cos(a)]), len * 0.42), lin((0.55 + 0.35 * u) * (inner ? 0.75 : 0.85 + rr() * 0.2), tint), [x, y - 1.2 * k, z]);
+// Christmas edition: every tree a full fir or blue spruce (v29). (v74, the owner: trunks that taper to the top, and better crowns: fine, uneven, wide above the middle
+// too) The trunk runs out in a point. Boughs in whorls, closer to the top, at uneven heights; they rise up there and hang below, and their tips lie round a crown
+// that is a little fuller than a cone. tiers: 26 for the Christmas tree, 14 in town, 8 out of town (those without side sprays); sp: 1 a spruce, 0 a fir; b: how wide
+// the crown is at its foot, for a tree of 10.5 m.
+const XFIR = [0.74, 1, 0.76], XSPRUCE = [0.95, 0.98, 1.45];
+const skip = (r, n) => { while (n--) r(); };
+const trunkOf = (g, x, z, h) => g.cyl(0.001 * h, 0.024 * h, h * 0.98, 0xb0a89e, { x, y: h * 0.49, z, m: T.bark }, 8);
+function conifer(c, x, z, h, tiers, sp, b = 3.6 + 0.3 * sp, lim = 99) {
+  const tint = sp ? XSPRUCE : XFIR, r = mulberry32(x * 97 + z * 7 + h * 99), k = h / 10.5, Y = (u) => h * (0.12 + 0.82 * u), Rt = (u) => b * k * (Math.pow(1 - u, 0.72) + 0.03), far = tiers < 9;
+  for (let i = 0; i < tiers; i++) for (let v0 = Math.pow(1 - i / (tiers - 0.6), 1.15), n = Math.round(8 + 6 * v0), j = 0; j < n; j++) {
+    // v: 1 the lowest bough, 0 the top one. rise, sag: its curve. R: its length. L: its sprays'
+    const v = v0 * 0.97 + (r() - 0.4) * 0.05, a = (j / n) * P * 2 + i * 2.4 + r() * 0.4, ca = Math.cos(a), sa = Math.sin(a), rise = 0.42 * (1 - v), sag = 0.08 + 0.3 * v, y = h * (0.95 - 0.78 * v), R = Math.min(lim, Rt(Math.min(1, (y + Rt(y / h) * (rise - sag)) / h)) * (0.82 + r() * 0.32) * (lim < 9 && v0 > 0.82 ? 1.3 : 1)), L = far ? R * 0.7 + 0.2 * k : Math.min(R * 0.5 + 0.12 * k, 1.45);
+    // from its tip inward: a spray along the bough, then pairs to its sides; and twigs hanging from the bough itself (9), dark, that close the gaps
+    for (let p = R - L * 0.95, m = [0, 9]; p > -L * 0.4; p -= L * 0.62, m = far ? [] : [-0.75, 0.75, 9]) for (const w of m) {
+      const dn = w > 8, s = Math.max(p / R, 0.05), q = a + (dn ? 0 : w + (r() - 0.5) * 0.3), l = L * (0.9 + r() * 0.2), wd = l * (dn ? 0.14 : 0.37), sh = (f) => lin((0.36 + 0.64 * f) * (0.8 + r() * 0.3), tint);
+      c.spray([x + ca * R * s, y + R * (rise - sag * s) * s, z + sa * R * s], [Math.cos(q) * l, (rise - 2 * sag * (s + 0.2) + 0.16) * l, Math.sin(q) * l], [-Math.sin(q) * wd, 0, Math.cos(q) * wd], l * (dn ? 0.5 : 0.21), sh(dn ? 0.1 : s * 0.7), sh(dn ? 0.4 : Math.min(1, s + 0.45)), [ca * 0.6, dn ? -0.4 : 0.9, sa * 0.6]);
     }
   }
-  for (let j = 0; j < 9; j++) { const a = (j / 9) * P * 2; c.card([x, h * (0.84 + (j % 3) * 0.02), z], [Math.cos(a) * 0.25 * k, h * 0.11, Math.sin(a) * 0.25 * k], [-Math.sin(a) * 0.5 * k, 0, Math.cos(a) * 0.5 * k], lin(0.85, tint), [x, h * 0.82, z]); }
-  return [Y, Rt];
+  for (const a of [0, 1.57]) c.card([x, h * 0.88, z], [0, h * 0.12, 0], [Math.cos(a) * 0.24 * k, 0, Math.sin(a) * 0.24 * k], lin(0.85, tint), [x, h * 0.8, z]);
+  return [Y, (u) => Math.min(lim, Rt(Y(u) / h) * 0.95)];
 }
 function leafCluster(cards, c, r, n, tint, shade = 1) {
   for (let i = 0; i < n; i++) {
@@ -231,7 +245,7 @@ function bareMaple(trunk, x, z, h, sc) {
   for (let i = 0; i < 9; i++) { const a = i * 0.698 + R(-0.2, 0.2), d = R(0.34, 0.45) * k; taperTube(trunk, [[x + C(a) * 0.1, R(0.5, 0.75) * k, z + S(a) * 0.1], [x + C(a) * 0.25 * k, 0.13, z + S(a) * 0.25 * k], [x + C(a) * d, -0.08, z + S(a) * d]], 0.13 * k, 0.06 * k, col, 7, 7, false, b); }
   for (let i = 0; i < 6; i++) { const a = i ? i * 1.257 + R(-0.2, 0.2) : 1; grow([x + 0.03 + C(a) * 0.05, (0.42 + (i % 3) * 0.06) * k, z + S(a) * 0.05], a, i ? R(0.98, 1.18) : 1.45, R(2.2, 2.55) * k, 0.15 * k, 0); }
   trunk.tris(tri, 0xa8938c, b);
-  for (let i = 0; i < 4130; i++) rnd(); // (as many as the red one's leaves take: everything built after it stays as it was)
+  skip(rnd, 95234); // (as many as the red one's leaves took, and the 78 firs and spruces in town until v73: everything built after them stays as it was)
 }
 function bush(cards, x, z, s = 1, tint = [0.85, 1, 0.8]) {
   leafCluster(cards, [x, 0.5 * s, z], 0.72 * s, 16, tint, 0.85);
@@ -573,10 +587,12 @@ function grassField(R, gmap) {
 export function buildScenery(S, R, lampMat) {
   rnd = mulberry32(777);
   const C = new Chunks();
+  // (v74) snow lies where the branch's texture has red, on what looks up and not deep in the crown; elsewhere there are needles
+  const fb = firBranchTexture(), sn = 'sampledDiffuseColor.r', snow = (k) => `(diffuseColor.rgb *= mix(vec3(1.0), vec3(0.04, 0.15, 0.05), ${sn}), ${sn} * clamp(vColor.g * 3.0 - 0.4, 0.0, ${k}))`;
   const mats = {
     ground: worldMat(), props: worldMat({ cut: 'near' }), trunk: worldMat({ cut: true }), glow: lampMat,
-    fir: foliageMat(firBranchTexture(), { wind: 0.8 }), leaf: foliageMat(leafTexture([88, 150, 52], 5), { wind: 1.1, snow: '1.0', lo: '0.84' }), maple: __XMAS__ ? null : foliageMat(leafTexture([214, 40, 26], 9, 1), { wind: 0.7 }), flower: __XMAS__ ? null : foliageMat(flowerTexture(), { wind: 1.4, dither: false }),
-    ...(__XMAS__ ? { xfir: foliageMat(firBranchTexture(), { wind: 0.3, snow: '0.12' }) } : {}),
+    fir: foliageMat(fb, __XMAS__ ? { wind: 0.8, snow: snow('1.0'), lo: '-1.0' } : { wind: 0.8 }), leaf: foliageMat(leafTexture([88, 150, 52], 5), { wind: 1.1, snow: '1.0', lo: '0.84' }), maple: __XMAS__ ? null : foliageMat(leafTexture([214, 40, 26], 9, 1), { wind: 0.7 }), flower: __XMAS__ ? null : foliageMat(flowerTexture(), { wind: 1.4, dither: false }),
+    ...(__XMAS__ ? { xfir: foliageMat(fb, { wind: 0.3, snow: snow('0.2'), lo: '-1.0' }) } : {}),
   };
   const flags = { ground: { cast: false }, props: { cast: true }, trunk: { cast: true }, glow: { cast: false, receive: false }, fir: { cast: true }, leaf: { cast: true }, maple: { cast: true }, flower: { cast: false }, xfir: { cast: true } };
   const G = (k, x, z) => C.get(k, x, z);
@@ -657,7 +673,7 @@ export function buildScenery(S, R, lampMat) {
     mailbox(G('props', h.doorstep.x, zB), h.doorstep.x - 1.5 * f, zB - f * 0.9, f);
     const L = (u) => h.x + u * f;
     const bz = tpl === 1 ? h.front + f * 1.05 : h.front + f * 2.95;
-    for (const u of (tpl === 0 ? [-4.7, -0.6, 1.1] : tpl === 1 ? [-4.8, -0.7, 0.9] : [-4.7, 0.6])) bush(G('leaf', L(u), bz), L(u), u === 0.6 && tpl === 2 ? h.front + f * 0.9 : bz, 0.85 + rnd() * 0.25);
+    for (const u of (tpl === 0 ? [-4.7, -0.6, 0.7] : tpl === 1 ? [-4.8, -0.7, 0.9] : [-4.7, 0.6])) bush(G('leaf', L(u), bz), L(u), u === 0.6 && tpl === 2 ? h.front + f * 0.9 : bz, 0.85 + rnd() * 0.25);
     const fbz = tpl === 1 ? h.front + f * 0.6 : h.front + f * 2.5;
     if (tpl === 1) { G('ground', L(-4.6), fbz).rbox(2.4, 0.1, 0.9, 0.03, 0x6a5a48, { x: L(-4.6), y: 0.0, z: fbz, m: T.dirt }); if (!__XMAS__) flowers(G('flower', L(-4.6), fbz), L(-4.6), fbz, 2.2, 0.7, 9); }
     else { G('ground', L(-0.2), h.front + f * 3.3).rbox(3.0, 0.1, 0.8, 0.03, 0x6a5a48, { x: L(-0.2), y: 0.0, z: h.front + f * 3.3, m: T.dirt }); if (!__XMAS__) flowers(G('flower', L(-0.2), h.front + f * 3.3), L(-0.2), h.front + f * 3.3, 2.8, 0.6, 10); } // (no flowers in December: the beds and boxes lie under snow)
@@ -668,7 +684,7 @@ export function buildScenery(S, R, lampMat) {
     // a thing or two on the front lawn and in the back yard; picked per house so no two lots look the same
     const ry = f > 0 ? 0 : P, hr = mulberry32(h.id * 7919 + 13), pk = (a) => a[(hr() * a.length) | 0], pz = (d) => h.front + f * d;
     const PC = pk([0xf4f2ec, 0x2d5a3a, 0x8a5a33, 0x3a5b8a, 0xb8442e]);
-    if (tpl !== 1) for (const u of hr() < 0.5 || tpl === 2 ? [-4.95, -4.15] : [3.75, 4.55]) putProp(G('props', L(u), pz(1.35)), 'chair', L(u), pz(1.35), ry + (u < 0 ? 0.25 : -0.25) * f, 0.1, PC);
+    if (tpl !== 1 && hr()) for (const u of [-4.95, -4.15]) putProp(G('props', L(u), pz(1.35)), 'chair', L(u), pz(1.35), ry + 0.25 * f, 0.1, PC);
     for (const s of [-1, 1]) { const x = L(-2.6 + s * (tpl === 1 ? 1.3 : 0.95)), z = pz(tpl === 1 ? 0.55 : 0.4); putProp(G('props', x, z), 'pot', x, z, 0, 0.1); leafCluster(G('leaf', x, z), [x, 0.62, z], 0.27, 10, [0.85, 1, 0.8], 0.85); }
     // the bins have been raided: paper, cans and a torn bag strewn about
     if (hr() < 0.55) for (let k = 0; k < 4 + ((hr() * 4) | 0); k++) {
@@ -700,19 +716,24 @@ export function buildScenery(S, R, lampMat) {
       fence(G('props', (sx0 + sx1) / 2, (sz0 + sz1) / 2), sx0, sz0, sx1, sz1, plank);
     }
   }
+  // (v74) the firs and spruces in town and at its edge are four crowns, turned and scaled: six times the twigs of before, and less memory
+  const group = new Group(), crowns = [], grow = (tr, x, z, h, sp) => {
+    const v = sp * 2 + (x & 1);
+    if (!crowns[v]) { const c = new Cards(); conifer(c, 0, 0, 10.5 + v / 9, 14, sp); crowns[v] = c.build(); }
+    const m = new Mesh(crowns[v], mats.fir); m.position.set(x, 0, z); m.rotation.y = x * 9; m.scale.setScalar(h / 10.5); m.castShadow = m.receiveShadow = true; group.add(m); trunkOf(tr, x, z, h);
+  };
   // trees: card firs (and some broadleaf) — merged per chunk; occluders dither out in the shader
   S.trees.forEach((t, i) => {
     if (t.maple) { const g = G('trunk', t.x, t.z); if (__XMAS__) bareMaple(g, t.x, t.z, t.h, S); else redMaple(G('maple', t.x, t.z), g, t.x, t.z, t.h); return; }
-    if (__XMAS__) { if (!t.hero) conifer(G('fir', t.x, t.z), G('trunk', t.x, t.z), t.x, t.z, t.h * 0.92, i % 5 < 2 ? 3 : 2.6, 16, i % 5 < 2 ? XSPRUCE : XFIR); return; } // (the Christmas tree: xmasDecor)
+    if (__XMAS__) { if (!t.hero) grow(G('trunk', t.x, t.z), t.x, t.z, t.h * 0.92, i % 5 < 2 ? 1 : 0); return; } // (the Christmas tree: xmasDecor)
     else if (!t.hero && i % 3 === 1) broadleafTree(G('leaf', t.x, t.z), G('trunk', t.x, t.z), t.x, t.z, t.h * 0.78);
     else firTree(G('fir', t.x, t.z), G('trunk', t.x, t.z), t.x, t.z, t.h, t.tint);
   });
-  if (__XMAS__) S.northTrees.forEach((t, i) => conifer(G('fir', t.x, t.z), G('trunk', t.x, t.z), t.x, t.z, t.h * 0.92, i % 3 ? 2.6 : 3, 16, i % 3 ? XFIR : XSPRUCE));
+  if (__XMAS__) S.northTrees.forEach((t, i) => grow(G('trunk', t.x, t.z), t.x, t.z, t.h * 0.92, i % 3 ? 0 : 1));
   else for (const t of S.northTrees) firTree(G('fir', t.x, t.z), G('trunk', t.x, t.z), t.x, t.z, t.h, t.tint);
 
   if (__XMAS__) { const f = lampMat.onBeforeCompile; lampMat.onBeforeCompile = (sh) => { f(sh); addDither(sh); }; } // (v52: a house's string lights open with its roof)
   const xm = __XMAS__ ? xmasDecor(S, G, R) : null;
-  const group = new Group();
   C.build(group, mats, flags);
   if (xm) group.add(...xm);
   const og = new Mesh(OG.build(), mats.ground); og.receiveShadow = true; group.add(og);
@@ -724,7 +745,10 @@ export function buildScenery(S, R, lampMat) {
     const key = `${Math.floor(x / 60)}|${Math.floor(z / 60)}`;
     let c = cells.get(key);
     if (!c) cells.set(key, (c = { fir: new Cards(), leaf: new Cards(), trunk: new GB() }));
-    if (__XMAS__) { const sp = r2() < 0.4; conifer(c.fir, c.trunk, x, z, 8.5 + r2() * 4, sp ? 3 : 2.6, 11, sp ? XSPRUCE : XFIR, r2); } // firs and blue spruces
+    if (__XMAS__) { // firs and blue spruces; (v74) those one comes near are as full as the town's
+      const sp = r2() < 0.4 ? 1 : 0, h = 8.5 + r2() * 4; skip(r2, 556);
+      if (Math.abs(x) < 126 && Math.abs(z) < 98) grow(c.trunk, x, z, h, sp); else { conifer(c.fir, x, z, h, 8, sp); trunkOf(c.trunk, x, z, h); }
+    }
     else if (r2() < 0.35) broadleafTree(c.leaf, c.trunk, x, z, 7 + r2() * 3); else firTree(c.fir, c.trunk, x, z, 9 + r2() * 4, r2() < 0.4);
   };
   for (const az of [UPPER_Z, LOWER_Z]) for (const sx of [-1, 1]) for (let d = 104; d < 200; d += 9 + r2() * 5) for (const s of [-1, 1]) outTree(sx * d, az + s * (11 + r2() * 5));
@@ -802,7 +826,7 @@ export function buildScenery(S, R, lampMat) {
 // purpose: at night the glow is multiplied and the tone curve would turn a bright gold white. Light lines per house
 // template, house-local [x, y, z] (front wall at z = 5).
 const XLINES = [
-  [[[-6.4, 5.44, 5.74], [6.4, 5.44, 5.74]], [[-6, 2.95, 7.95], [6, 2.95, 7.95]]],
+  [[[-6.4, 5.44, 5.74], [6.4, 5.44, 5.74]], [[-6, 2.95, 7.95], [1.58, 2.95, 7.95]]],
   [[[-6.55, 5.44, 5.76], [6.55, 5.44, 5.76]], [[-3.98, 2.95, 7.12], [-2.6, 4.05, 7.12], [-1.22, 2.95, 7.12]]],
   [[[-6.48, 5.66, 5.56], [0, 8.82, 5.56], [6.48, 5.66, 5.56]], [[-6, 2.95, 7.95], [-0.2, 2.95, 7.95]]],
 ];
@@ -832,14 +856,14 @@ function xmasDecor(S, G, R) {
       if (st % 3 === 2 && li) for (let c = 0, s2 = 0; s2 <= L; s2 = ++c * 0.16) {
         const p = at(s2 / L, 0.13 * Math.abs(Math.sin((s2 * P) / 1.6)));
         for (let w = 0; w < 2; w++) { const r = d() * P * 2, Wv = [-ey * Math.cos(r) * 0.2, ex * Math.cos(r) * 0.2, Math.sin(r) * f * 0.2];
-          G('fir', p[0], p[2]).card([p[0] - ex * 0.3, p[1] - ey * 0.3, p[2]], [ex * 0.6, ey * 0.6 + (d() - 0.5) * 0.12, (d() - 0.5) * 0.12], Wv, lin(0.62 + d() * 0.25, XFIR), [p[0], p[1] - 0.3, p[2] - f * 0.6]); }
+          G('xfir', p[0], p[2]).card([p[0] - ex * 0.3, p[1] - ey * 0.3, p[2]], [ex * 0.6, ey * 0.6 + (d() - 0.5) * 0.12, (d() - 0.5) * 0.12], Wv, lin(0.62 + d() * 0.25, XFIR), [p[0], p[1] - 0.3, p[2] - f * 0.6]); }
         if (!(c % 10)) xbow(G('trunk', p[0], p[2]), p[0], p[1], p[2] + f * 0.06, (f * P) / 2, 1.3, T.gloss);
         else if (st > 4 && c % 10 % 4 === 3) G('trunk', p[0], p[2]).sphere(0.085, c % 10 < 5 ? 0xb3081c : 0xd9a521, { x: p[0], y: p[1] - 0.13, z: p[2] + f * 0.07, m: T.gloss }, 10, 7);
       }
     } });
     if (!(st % 2) && st < 4) continue;
     const tpl = h.template, bz = h.front + f * (tpl === 1 ? 1.05 : 2.95);
-    for (const u of tpl === 0 ? [-4.7, -0.6, 1.1] : tpl === 1 ? [-4.8, -0.7, 0.9] : [-4.7, 0.6]) {
+    for (const u of tpl === 0 ? [-4.7, -0.6, 0.7] : tpl === 1 ? [-4.8, -0.7, 0.9] : [-4.7, 0.6]) {
       const bx = h.x + u * f, bzz = u === 0.6 && tpl === 2 ? h.front + f * 0.9 : bz;
       for (let k = 0; k < 11; k++) {
         const a = d() * P * 2, e = 0.15 + d() * 1.0, r = 0.8;
@@ -849,14 +873,14 @@ function xmasDecor(S, G, R) {
   }
   return xmasTree(S.hero, G, R, d);
 }
-// The town's Christmas tree (in the cul-de-sac): a dense, deep green fir with a dusting of snow, twinkling coloured
+// The town's Christmas tree (v75, the owner: in the middle of the roundabout, and all of it inside the curb): a dense, deep green fir with a dusting of snow, twinkling coloured
 // lights, a gold tinsel garland spiralling up in swags, glass globes (mostly red and gold, shiny and satin), red bows,
 // candy canes, porcelain angels big and small, pairs of white turtle doves, an angel on top with a glowing halo, presents
 // under it and a warm glow on the snow at night. Ornaments sit at random spots, more low down where the tree is wider,
 // never two too close. Returns its extra meshes (one each for the glass, the porcelain and the lights, and the glow).
 function xmasTree(t, G, R, d) {
   const x = t.x, z = t.z, h = t.h, k = h / 10.5, pr = G('props', x, z), glass = new GB(), pc = new GB(), lt = new GB();
-  const [Y, Rt] = conifer(G('xfir', x, z), G('trunk', x, z), x, z, h, 3.5, 28, XFIR, d);
+  const [Y, Rt] = conifer(G('xfir', x, z), x, z, h, 26, 0, 3.4, 4.73); trunkOf(G('trunk', x, z), x, z, h);
   const on = (u, a, f = 0.96) => [x + Math.cos(a) * Rt(u) * f, Y(u) - 0.3 * k, z + Math.sin(a) * Rt(u) * f];
   const used = [], spot = (gap, hi = 0.84, f = 0.98) => {
     for (let i = 0; ; i++) {
@@ -886,13 +910,13 @@ function xmasTree(t, G, R, d) {
       .sphere(0.18 * sc, W, o(sg * 0.47, 0.5, -0.05, { sx: 1.25, sy: 0.1, sz: 0.5, rz: sg * 0.75, ry: sg * 0.3 }), 10, 7)
       .sphere(0.02 * sc, 0x2a2420, o(sg * 0.075, 0.355, 0.36), 6, 5);
   };
-  for (let q = 0; q < 22; q++) { const [px, py, pz, a] = spot(q < 12 ? 1.2 : 0.9, 0.8, 1.02), sc = q < 12 ? 0.75 : 0.44 + d() * 0.08; angel(px, py - 0.6 * sc, pz, sc, P / 2 - a + (d() - 0.5) * 0.5, false); }
+  for (let q = 0; q < 16; q++) { const [px, py, pz, a] = spot(q < 9 ? 1.2 : 0.9, 0.8, 1.02), sc = q < 9 ? 0.75 : 0.44 + d() * 0.08; angel(px, py - 0.6 * sc, pz, sc, P / 2 - a + (d() - 0.5) * 0.5, false); }
   angel(x, h * 0.935, z, 1.7, 0.54, true);
   // four pairs of turtle doves side by side, heads turned to each other
   for (let q = 0; q < 4; q++) { const [px, py, pz, a] = spot(1.3, 0.72, 1.01); for (const sg of [-1, 1]) dove(px - Math.sin(a) * sg * 0.34, py - 0.05, pz + Math.cos(a) * sg * 0.34, 0.42, P / 2 - a + sg * 0.3); }
-  // lights: 560 bulbs over the whole cone, not quite evenly, in random colours, each twinkling at its own pace
+  // lights: 420 bulbs over the whole cone, not quite evenly, in random colours, each twinkling at its own pace
   const LC = [0xff2a2a, 0x2aff5a, 0xffc03a, 0x2f6bff, 0xff7a1a, 0xff4fd2, 0xfff2cc];
-  for (let q = 0; q < 560; q++) { const u = Math.sqrt((q + d()) / 560) * 0.93, [px, py, pz] = on(0.95 - u, q * 2.39996 + d() * 0.7, 0.93 + d() * 0.06); lt.sphere(0.075, LC[(d() * 7) | 0], { x: px, y: py, z: pz, t: 0.01 + d() * 0.98 }, 6, 4); }
+  for (let q = 0; q < 420; q++) { const u = Math.sqrt((q + d()) / 420) * 0.93, [px, py, pz] = on(0.95 - u, q * 2.39996 + d() * 0.7, 0.93 + d() * 0.06); lt.sphere(0.075, LC[(d() * 7) | 0], { x: px, y: py, z: pz, t: 0.01 + d() * 0.98 }, 6, 4); }
   // a gold tinsel garland spiralling up in swags of uneven width and depth
   const tp = [];
   for (let s2 = 0, a = d() * 6; s2 < 1; ) { const ds = 0.022 + d() * 0.014, sg = 0.018 + d() * 0.026; for (let q = 0; q < 5; q++) tp.push(on(0.1 + 0.7 * (s2 + (ds * q) / 5) - sg * Math.sin((q / 5) * P), a + (ds * 29 * q) / 5, 1)); s2 += ds; a += ds * 29; }
@@ -900,23 +924,23 @@ function xmasTree(t, G, R, d) {
   // glass globes with silver caps: mostly red and gold, then blue, purple and violet, a few silver and green; half the
   // red ones satin
   const GC = [0xb3081c, 0xb3081c, 0x8e0614, 0xc8102a, 0xd9a521, 0xd9a521, 0xe8c25a, 0xc79018, 0xd8dde3, 0x0f6b34, 0x1a3fb0, 0x2350d8, 0x5a1a8c, 0x8a3cc0];
-  for (let q = 0; q < 84; q++) {
+  for (let q = 0; q < 60; q++) {
     const [px, py, pz] = spot(0.78), r = 0.16 + d() * 0.16;
     const c = (d() * (r > 0.25 ? 8 : 14)) | 0; // (the big ones all red or gold)
     (c < 4 && d() < 0.5 ? pc : glass).sphere(r, GC[c], { x: px, y: py - r, z: pz }, 14, 10); // (the satin ones are red)
     glass.cyl(0.035, 0.035, 0.06, 0xc8ccd2, { x: px, y: py + 0.02, z: pz }, 8);
   }
   // red bows and candy canes
-  for (let q = 0; q < 16; q++) { const [px, py, pz, a] = spot(0.7, 0.8, 1.0); xbow(pc, px, py, pz, a); }
+  for (let q = 0; q < 12; q++) { const [px, py, pz, a] = spot(0.7, 0.8, 1.0); xbow(pc, px, py, pz, a); }
   for (let q = 0; q < 10; q++) {
     const [px, py, pz, a] = spot(0.7, 0.8, 1.0), cs = [];
     for (let s2 = 0; s2 <= 12; s2++) { const v = s2 / 12, hk = Math.max(0, v - 0.66) / 0.34 * P; cs.push([px - Math.sin(a) * (v > 0.66 ? (1 - Math.cos(hk)) * 0.09 : 0), py - 0.45 + (v > 0.66 ? 0.3 + Math.sin(hk) * 0.09 : v * 0.45), pz + Math.cos(a) * (v > 0.66 ? (1 - Math.cos(hk)) * 0.09 : 0)]); }
     for (let s2 = 0; s2 < 12; s2++) pc.tube([cs[s2], cs[s2 + 1]], 0.028, s2 % 2 ? 0xf6f3ee : 0xc8101e, {}, 1, 6);
   }
-  // presents under the tree, on the side away from the middle of the cul-de-sac, with bows
-  const out = Math.atan2(z - CUL.z, x - CUL.x);
+  // presents under the tree, on the side that Purr starts on and the camera looks from, with bows
+  d = mulberry32(2969116021);
   for (let q = 0; q < 9; q++) {
-    const a = out + (d() - 0.5) * 2.6, r = 1.3 + d() * 1.2, w = 0.35 + d() * 0.35, hh = 0.25 + d() * 0.35, dp = w * (0.7 + d() * 0.5), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, ry = d() * 3, rib = q % 5 === 3 ? 0xb81d24 : 0xf2d16a, o = { x: px, y: hh / 2, z: pz, ry, m: T.gloss };
+    const a = 1.16 + (d() - 0.5) * 2.6, r = 2.6 + d() * 1.6, w = 0.35 + d() * 0.35, hh = 0.25 + d() * 0.35, dp = w * (0.7 + d() * 0.5), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, ry = d() * 3, rib = q % 5 === 3 ? 0xb81d24 : 0xf2d16a, o = { x: px, y: hh / 2, z: pz, ry, m: T.gloss };
     SOLID.push([px, pz, hyp3(w, dp, 0) / 2 + 0.28]);
     pr.rbox(w, hh, dp, 0.02, [0xb81d24, 0x1f6b3a, 0x2856b8, 0xd8a62a, 0xf2efe6][q % 5], o).rbox(w + 0.02, hh + 0.02, 0.06, 0.01, rib, o).rbox(0.06, hh + 0.02, dp + 0.02, 0.01, rib, o)
       .torus(0.06, 0.02, rib, { x: px, y: hh + 0.04, z: pz, ry, m: T.gloss }, 6, 10).torus(0.06, 0.02, rib, { x: px, y: hh + 0.04, z: pz, ry: ry + P / 2, m: T.gloss }, 6, 10);
@@ -942,7 +966,7 @@ function xmasTree(t, G, R, d) {
   const gmat = fxMat({ map: radialTexture(), vertexColors: true, opacity: 0.09 });
   R.lampMats.push(gmat);
   const glow = new Mesh(gg, gmat);
-  glow.position.set(x, 0.05, z); glow.renderOrder = 2;
+  glow.position.set(x, 0.2, z); glow.renderOrder = 2;
   for (const m of [gm, pm]) m.castShadow = m.receiveShadow = true;
   return [gm, pm, lmesh, glow];
 }

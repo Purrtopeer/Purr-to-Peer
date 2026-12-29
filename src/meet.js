@@ -9,7 +9,7 @@ import { HELD, WALL, OFF } from './cell.js';
 import { royalJobs } from './creatures.js';
 import { BODY } from './people.js';
 import { folk } from './story.js';
-import { angDiff, clamp, damp, dist, dist2, hyp } from './util.js';
+import { angDiff, clamp, damp, dist, dist2, hyp, segDist } from './util.js';
 
 const { sin, cos, tan, atan, atan2, min, max, abs, PI } = Math, PITCH = 0.13;
 const LADY = [-65.5, -0.5], OUT = 15.6, MID = -80; // where Mrs. Alvarez stands; the roundabout: how far from its middle he has left it
@@ -86,6 +86,8 @@ export class Meet {
   // nothing between them (nor, low, a snow bank). (Through the bars of a cell one looks on purpose.)
   sees(X, Z, a, low) {
     const G = this.G, S = G.sight, l = G.purr.layer, up = l === 'surface';
+    // (v74) nor does a tree's crown stand in the way (they are dense now)
+    if (up && G.W.trees.some((t) => segDist(t.x, t.z, X, Z, X + (a.x - X) * 0.8, Z + (a.z - Z) * 0.8) < t.h / 4)) return 0;
     return this.on.bars || ![0, 1, 2, 3, 4].some((i) => S.solid(X + (up ? [0, 0.7, -0.7, 0, 0][i] : 0), Z + (up ? [0, 0, 0, 0.7, -0.7][i] : 0), l)) && S.see(a.x, a.z, X, Z, l) &&
       !(__XMAS__ && low && up && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].some((i) => G.winter.bank(X + (a.x - X) * i * 0.09, Z + (a.z - Z) * i * 0.09) > 0.3));
   }

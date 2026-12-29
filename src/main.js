@@ -157,7 +157,6 @@ function updateAim() {
 
 function handleKeys() {
   if (I.consume('mute')) ui.setMuted(!S.muted);
-  if (I.consume('dev')) ui.toggleDev();
   if (I.consume('radar')) { G.settings.show.radar = !G.settings.show.radar; ui.applySettings(); }
   if (I.consume('camlock')) ui.toggleCamLock();
   if (I.consume('hud')) ui.toggleHud();
@@ -185,18 +184,6 @@ function watchPerf(rawDt) {
       const what = R.degrade(); if (what) { perf.cool = 3; console.info(`[purr] adaptive quality: ${what}`); } }
   }
 }
-// Frame-rate line in the developer menu: frames per second, graphics level, resolution, triangles and draw calls
-const fps = { t: 0, n: 0, el: null };
-function showFps(rawDt) {
-  fps.t += rawDt; fps.n++;
-  if (fps.t < 0.5) return;
-  const el = fps.el || (fps.el = $('dev-fps'));
-  if (el && !ui.el.dev.classList.contains('hidden')) {
-    const i = R.r.info.render;
-    el.textContent = `${Math.round(fps.n / fps.t)} FPS · ${['Low', 'Medium', 'High'][R.q]}${R.autoQ ? ' (Auto)' : ''} · ${R.pr.toFixed(2)}x · ${(i.triangles / 1e6).toFixed(2)} M triangles · ${i.calls} calls`;
-  }
-  fps.t = 0; fps.n = 0;
-}
 let halted = false, titleDrawn = 0;
 function tick(dt) {
   if (ui.paused) return;
@@ -214,7 +201,6 @@ function beat(now) {
   let dt = (now - last) / 1000;
   last = now;
   watchPerf(dt);
-  showFps(dt);
   if (!(dt > 0)) dt = 0;
   if (dt > 0.05) dt = 0.05;
   I.enabled = G.mode === 'play' && !ui.paused && !ui.storyHold && !R.cinematic;

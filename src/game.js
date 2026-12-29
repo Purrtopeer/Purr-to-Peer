@@ -1,6 +1,6 @@
 // Core game: phases, Purr, relays + signal mesh, houses, pickups, deliveries, layer swaps, progression.
 import { Mesh, Float32BufferAttribute } from 'three';
-import { PAL, TUNE, WEAPONS, CORE_UPGRADES, RAT_TYPES, CAMS, VAN, TOUCH, DIFF } from './config.js';
+import { PAL, TUNE, WEAPONS, CORE_UPGRADES, RAT_TYPES, CAMS, VAN, TOUCH, DIFF, RANKS } from './config.js';
 import { clamp, damp, dist, dist2, rand, randi, pick, angDiff, segDist, hyp } from './util.js';
 import { setAnimTime, emissivePulse } from './anim.js';
 import { coatLayers } from './rig.js';
@@ -33,6 +33,7 @@ import { Arsenal } from './arsenal.js';
 import { Gates } from './gates.js';
 
 const DELIVERY_KINDS = ['milk', 'eggs', 'groceries'];
+const START = [-76, -1.5]; // where a run begins, and a day once more: at the roundabout
 const NOMAT = 'Out of material: free node cubes at your van, or scrap from rats';
 const HOMES = [[10, 'home10'], [20, 'home20'], [28, 'home28']]; // (v58) the talks when so many homes are back
 const DAY_LINES = [
@@ -65,7 +66,7 @@ export class Game {
   constructor(R, I, S, ui) {
     this.R = R; this.I = I; this.S = S; this.ui = ui;
     // show: HUD parts on/off (Pause Hub > HUD); hudHidden: the eye button's clear view; camLock: no camera turning (on by default on phones)
-    this.settings = { show: { top: true, stats: true, radar: true, talk: true, toasts: true, edges: true, boss: true, items: true, buttons: true, keys: true }, hudHidden: false, camLock: TOUCH, diff: 'normal', gfx: 'auto', alarms: true, btnScale: 1, bombMode: 'throw', aim: 'smart', mouseAim: false, zoom: 1, tilt: 0, yaw: 0, bigCreatures: false, storyPause: true, hints: true, meetFolk: true, meetRats: true }; // (v51, 21 Dec) storyPause: add-on 3
+    this.settings = { show: { top: true, stats: true, radar: true, talk: true, toasts: true, edges: true, boss: true, items: true, buttons: true, keys: true }, hudHidden: false, camLock: TOUCH, diff: 'rookie', gfx: 'auto', alarms: true, btnScale: 1, bombMode: 'throw', aim: 'smart', mouseAim: false, zoom: 1, tilt: 0, yaw: 0, bigCreatures: false, storyPause: true, hints: true, meetFolk: true, meetRats: true }; // (v51, 21 Dec) storyPause: add-on 3
     this.W = buildSurface();
     this.SW = buildSewer(this.W.grates);
     this.surf = this.W.layer; this.sew = this.SW.layer;
@@ -203,7 +204,7 @@ export class Game {
     };
     const P = TUNE.purr;
     const p = this.purr = {
-      x: -76, z: -1.5, vx: 0, vz: 0, yaw: Math.PI / 2, hp: P.hp, maxHp: P.hp, layer: 'surface', r: P.radius,
+      x: START[0], z: START[1], vx: 0, vz: 0, yaw: Math.PI / 2, hp: P.hp, maxHp: P.hp, layer: 'surface', r: P.radius,
       pounceT: 0, pounceCd: 0, pdx: 0, pdz: 0, py: 0, zoomT: 0, zoomCharge: 0, reflexCd: 0, iframe: 0,
       dodgeT: 0, dodgeBack: null, fishT: 0, nipT: 0, hurtT: 0, lastHit: 0, repairing: null, carryAnim: 0, landT: 0, walkPhase: 0,
       heldT: 0, flingT: 0, fdx: 0, fdz: 0, dazeT: 0, clung: 0, // v21: in the King's claws, thrown, rattled, rats hanging on
@@ -239,9 +240,9 @@ export class Game {
 
   start(quick) {
     this.reset(quick);
-    this.god = false; // the developer menu's God mode lasts one run
+    this.god = false; // (for the tests: nothing hurts Purr, for one run)
     this.mode = 'play';
-    this.spawnDeliveries();
+    this.spawnDeliveries(); this.keepMorning();
     this.ui.onStart();
     this.S.meow(1.1);
     this.story.talk('van', { now: 1 }); // (v58) the opening, in the van
@@ -607,6 +608,7 @@ export class Game {
       this.hint("The rats retreat from the sun. Don't waste any time: repair the nodes, eat catnip, put nodes on more houses and lay more traps.");
       const n = s.kills - (s.kills0 || 0); // (v58) the real number of the night, and Purr's
       if (!s.endless && s.cycle >= 2 && s.cycle <= TUNE.cycles) this.story.talk(`dawn${s.cycle}${s.cycle === 3 && this.story.told.has('tale') ? 'b' : ''}`, { now: 1, n, m: Math.max(10, Math.round(n * 0.3) * 10) }); // at the dawns of days 2 to 5
+      this.keepMorning();
     } else if (ph === 'sunset') {
       // some nights it rains (never the first; the third if the second stayed dry; always the last, which took the
       // blood moon's place in v21). Rain brings more rats, and the Royals come up to hunt Purr.
@@ -1264,16 +1266,39 @@ export class Game {
     const s = this.st;
     const avg = s.signalN ? s.signalSum / s.signalN : 0;
     const score = Math.round((this.end.war.on ? this.end.war.k0 : s.kills) * 2 + s.saved * 25 + s.thanks * 15 + s.relaysBuilt * 30 + s.peakCleared * 20 + avg * 600 + s.bossesDown * 400 + (won ? 1500 : 0) - s.stolen * 15 - s.relaysLost * 10);
-    const rank = !won ? (score > 1800 ? 'B' : 'C') : score > 4200 ? 'S' : score > 3300 ? 'A' : score > 2400 ? 'B' : 'C';
+    // (v76, the owner) five ranks, A the best, each with its own minimum (a quick run needs less); after a fall C at best
+    const rank = 'ABCDE'[Math.max(won ? 0 : 2, RANKS.filter((v) => score < v * (this.quick ? RANKS.quick : 1)).length)];
     return { won, reason, cause: s.cause, score, rank, phase: s.phase, retries: s.retries || 0, time: s.time, kills: s.kills, saved: s.saved, stolen: s.stolen, eaten: s.eaten, relaysBuilt: s.relaysBuilt, relaysLost: s.relaysLost, towers: s.towers, headsets: s.headsets, cleared: s.peakCleared, avg, catnip: s.catnipEaten, bosses: s.bossesDown, cycle: s.cycle, endless: s.endless };
   }
-  retryFinale() {
+  // (v76, the owner) RETRY DAY, on Rookie and Normal: after a fall on one of the five days or nights that day once more. The page keeps its morning (nothing is stored):
+  // what has been counted, the nodes with their health, the nests. What Purr has won stays his: upgrades, beaten Royals, headsets, key halves.
+  keepMorning() { this.morning = [{ ...this.st }, this.relays.filter((r) => r.alive).map((r) => [r.h, r.hp]), this.nests.list.map((n) => ({ ...n }))]; }
+  retryDay() {
+    const p = this.purr, [m, nodes, nests] = this.morning, { time, layer, headsets, hs4, key, kidsDown, bossesDown, retries } = this.st;
+    this.st = { ...m, time, layer, headsets, hs4, key, kidsDown, bossesDown, retries };
+    for (const r of this.rats.list) r.dead = true;
+    this.rats.reset(); this.royals.home(); this.tower.clear(); this.lostNodes = []; this.incidents = [];
+    this.story.late = this.story.late.filter((q) => !/^(relay|dusk|night)/.test(q[0])); // (talks of that evening which were still waiting: they come again with it)
+    for (const it of this.items.deliveries) this.freeItem(it); this.items.deliveries.length = 0;
+    this.nests.list.forEach((n, i) => { Object.assign(n, nests[i]); n.m.root.visible = !n.dead; n.m.root.position.set(n.x, 0, n.z); }); this.nests.killed = 0;
+    for (const [h, hp] of nodes) { const r = h.node || this.addRelay(h, hp, true); r.alive = true; r.gone = false; r.hp = Math.max(r.hp, hp); }
+    if (p.layer !== 'surface') this.swapLayer('surface', 0);
+    p.x = START[0]; p.z = START[1]; p.yaw = Math.PI / 2; // at the roundabout
+    this.surf.grid.a.set(this.baseGrid); this.evs.reset(); this.spawnDeliveries(); // everybody is at home again, and the grocer comes
+    this.relaysDirty = true; this.updateCoverage(true); this.R.follow(p.x, p.z, 0, true); this.ui.dip();
+    this.toast(`DAY ${m.cycle}`, 'phase');
+  }
+  retry() {
     const s = this.st, p = this.purr;
     s.over = false; s.retries = (s.retries || 0) + 1; s.offlineT = 0; s.blackoutT = 0;
-    p.hp = p.maxHp; this.freePurr(1); this.arsenal.reset(); p.iframe = 3; // (v52: nothing he was caught in follows him into the second round)
+    this.freePurr(1); this.arsenal.reset(); this.mode = 'play';
+    if (s.phase !== 'finale') this.retryDay(); else this.retryFinale();
+    p.hp = p.maxHp; p.iframe = 3; // (v52: nothing he was caught in follows him into the second round)
+  }
+  retryFinale() {
+    const p = this.purr;
     for (const r of this.rats.list) if (!r.dead && r.layer === 'sewer' && dist2(r.x, r.z, p.x, p.z) < 12 * 12) { r.dead = true; }
     this.royals.retryFinale();
-    this.mode = 'play';
     this.toast('THE ROYALS RISE AGAIN', 'phase-bad');
     this.hint('Rebooting Purr… The Royals healed while you were down. Second round!', { force: true });
   }

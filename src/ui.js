@@ -1,9 +1,9 @@
 // DOM layer: HUD, Mesh OS dialogue box, toasts, edge alerts, mini-radar, upgrade banner,
-// 4-tab Pause Hub, rank card and the developer menu.
+// 4-tab Pause Hub and the rank card.
 import { Vector3 } from 'three';
 import { DISP, WEAPONS, WEAPON_KEYS, CORE_UPGRADES, PERKS, SURF, TUNE, BELT, CAMS, TOUCH, VAN, DIFF, AVES } from './config.js';
 import { ROADS, SEWER_ROOMS, SEWER_CANALS, SEWER_GATES, NESTS } from './world.js';
-import { fmtClock, dist, dist2, clamp } from './util.js';
+import { fmtClock, dist2, clamp } from './util.js';
 import { winterWind, ploughSound } from './audio.js';
 import { KEYS } from './input.js';
 
@@ -34,7 +34,7 @@ export class UI {
       dialogue: $('dialogue'), who: q('#dialogue .who'), txt: q('#dialogue .txt'), boss: $('bossbar'), radar: $('radar'), toasts: $('toasts'),
       ctx: q('#b-ctx .t'), ctxBtn: $('b-ctx'), ctxIcon: q('#b-ctx use'), bomb: q('#b-bomb .t'), bombBtn: $('b-bomb'), zoom: $('b-zoom'), zoomProg: q('#b-zoom .prog'), pounce: $('b-pounce'), pounceProg: q('#b-pounce .prog'),
       flash: $('flash'), dip: $('dip'), cine: $('cine'), title: $('title'), banner: $('banner'), choices: $('choices'), pause: $('pause'), tabBody: $('tab-body'),
-      rank: $('rank'), dev: $('dev'), mute: $('b-mute'), lock: $('b-lock'), eye: $('b-hud'), controls: $('controls'), app: $('app'),
+      rank: $('rank'), mute: $('b-mute'), lock: $('b-lock'), eye: $('b-hud'), controls: $('controls'), app: $('app'),
     };
     this.q = []; this.cur = null; this.shown = 0; this.hold = 0; this.staticT = 0; this.deadShown = false; this.from = 0; this.ends = []; this.full = false;
     // (v51, 21 Dec, the owner's add-on 3) pause for story: while a held story line shows, a tap or click anywhere but the
@@ -55,7 +55,7 @@ export class UI {
     }, true);
     addEventListener('pointerdown', (e) => {
       const on = (s) => e.target.closest && e.target.closest(s);
-      if (this.paused || on('#top, #pause, #dev') || !(this.talking || (this.more && on('#dialogue')))) return;
+      if (this.paused || on('#top, #pause') || !(this.talking || (this.more && on('#dialogue')))) return;
       e.preventDefault(); e.stopImmediatePropagation(); if (e.target === sk) this.skipTalk(); else if (this.talking) this.nextStory(); else this.open();
     }, true);
     this.paused = false; this.tab = 'hud'; this.mapLayer = 'surface';
@@ -160,8 +160,9 @@ export class UI {
   attach(G, I, S) {
     this.G = G; this.I = I; this.S = S;
     const E = this.el;
-    // difficulty picker on the title card (Normal by default); the Attack tab of the Pause Hub has it too
+    // difficulty picker on the title card (v76: Rookie when the game opens); the Attack tab of the Pause Hub has it too
     for (const b of document.querySelectorAll('.dopts button')) b.addEventListener('click', () => this.setDiff(b.dataset.d));
+    this.setDiff(G.settings.diff);
     $('t-full').addEventListener('click', () => this.startRun(false));
     $('t-quick').addEventListener('click', () => this.startRun(true));
     $('p-resume').addEventListener('click', () => this.closePause());
@@ -177,17 +178,10 @@ export class UI {
     $('choices').nextElementSibling.textContent = TOUCH ? 'Tap a card' : 'Tap a card, or press 1 / 2 / 3';
     $('r-again').addEventListener('click', () => this.restart());
     $('r-endless').addEventListener('click', () => this.endless());
-    $('r-retry').addEventListener('click', () => { this.hideRank(); this.q.length = 0; this.cur = null; this.G.retryFinale(); });
+    $('r-retry').addEventListener('click', () => { this.hideRank(); this.q.length = 0; this.cur = null; this.G.retry(); });
     this.buildBelt(); I.bind(this.gbtn, 'melt');
     for (const b of document.querySelectorAll('.tabs button')) { if (TOUCH && b.dataset.tab === 'keys') b.remove(); b.addEventListener('click', () => { this.tab = b.dataset.tab; this.grab = ''; this.renderTab(); }); }
     this.keyLine();
-    for (const b of document.querySelectorAll('#dev button')) b.addEventListener('click', () => this.dev(b.dataset.dev));
-    // long-press the timer pill to open the dev menu on touch devices
-    let lp = null;
-    const pb = E.phaseBox;
-    pb.addEventListener('pointerdown', () => { lp = setTimeout(() => this.toggleDev(), 1200); });
-    pb.addEventListener('pointerup', () => clearTimeout(lp));
-    pb.addEventListener('pointerleave', () => clearTimeout(lp));
     this.applySettings();
   }
 
@@ -416,7 +410,7 @@ export class UI {
   setKey(e) {
     const I = this.I, M = I.map, a = this.grab, c = e.code;
     if (e.repeat) return;
-    if (c && !/^(Escape|Control|Alt|Meta|OS|Fn|F\d|Enter|Numpad|Backquote|Arrow|Caps)/.test(c)) {
+    if (c && !/^(Escape|Control|Alt|Meta|OS|Fn|F\d|Enter|Numpad|Arrow|Caps)/.test(c)) {
       const b = Object.keys(M).find((k) => M[k] === c);
       if (b) M[b] = M[a];
       M[a] = c; if (e.key.length === 1 && e.key !== ' ') I.cap[c] = e.key.toUpperCase();
@@ -600,7 +594,8 @@ export class UI {
       ];
       for (const [k, v] of rows) { const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = String(v); d.append(a, b); st.appendChild(d); }
       $('r-endless').textContent = r.won ? 'ENDLESS NIGHT' : 'TRY ENDLESS NIGHT';
-      cls($('r-retry'), 'hidden', r.won || r.phase !== 'finale' || r.endless);
+      const fin = r.phase === 'finale'; $('r-retry').textContent = fin ? 'RETRY FINALE' : `RETRY DAY ${r.cycle}`;
+      cls($('r-retry'), 'hidden', r.won || r.endless || (!fin && this.G.settings.diff === 'hard')); // (v76, the owner: a day too, but not on Hard)
       E.rank.classList.remove('hidden'); cls(E.rank, 'won', r.won); // (v61: the fight goes on behind it)
       this.I.joyEnd();
     };
@@ -608,33 +603,6 @@ export class UI {
     setTimeout(go, r.won ? 200 : 1100);
   }
   hideRank() { this.el.rank.classList.add('hidden'); }
-
-  // ------------------------------------------------------------ developer menu
-  toggleDev() { if (this.G.mode === 'title') return; cls(this.el.dev, 'hidden', !this.el.dev.classList.contains('hidden')); }
-  dev(a) {
-    const G = this.G, s = G.st, p = G.purr;
-    if ((G.mode !== 'play' || G.end.war.on) && a !== 'heal') return; // (v67: not in the last fight, where a warp left him below in the rock)
-    switch (a) {
-      case 'skip':
-        if (s.phase === 'finale') { for (const b of Object.values(G.royals.bosses)) if (b.state === 'fight' || b.state === 'arrive') G.royals.damageBoss(b, b.hp + 1); }
-        else s.phaseT = G.phaseLen();
-        break;
-      case 'warp':
-        if (p.layer === 'surface') { let bi = 0, bd = 1e9; G.grates.forEach((g, i) => { const d = dist(p.x, p.z, g.x, g.z); if (d < bd) { bd = d; bi = i; } }); G.swapLayer('sewer', bi); }
-        else { let bi = 0, bd = 1e9; G.ladders.forEach((l) => { const d = dist(p.x, p.z, l.x, l.z); if (d < bd) { bd = d; bi = l.id; } }); G.swapLayer('surface', bi); }
-        break;
-      case 'scrap': G.addScrap(999); s.kits = TUNE.relay.kits; break;
-      case 'kills': s.kills += 50; G.addPoints(50); break;
-      case 'catnip': s.catnip += 10; s.catnipEaten += 10; G.addPoints(40); break;
-      case 'upgrade': G.up.queue++; G.up.cooldown = 0; break;
-      case 'god': G.god = !G.god; break;
-      case 'finale': if (s.phase !== 'finale') G.startFinale(); break;
-      case 'nest': for (const n of Object.values(G.royals.nests)) if (!n.dead) { n.hp = n.maxHp * 0.26; G.royals.damageNest(n, n.maxHp * 0.06); } break;
-      case 'clear': for (const r of G.rats.list) if (!r.dead) G.rats.damage(r, 1e5, {}); break;
-      case 'heal': G.healPurr(1e4); break;
-    }
-    this.toast(`DEV · ${a}${a === 'god' ? (G.god ? ' ON' : ' OFF') : ''}`);
-  }
 
   // ------------------------------------------------------------ per-frame
   update(dt) {

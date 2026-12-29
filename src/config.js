@@ -27,15 +27,18 @@ export const WEST_X = -80; export const EAST_X = 82; export const CROSS_HALF = 6
 export const CUL = { x: -80, z: 0, r: 14, island: 5 };
 // The streets run on out of town past every corner, this far from the centre (scenery only; play stops at the edge).
 export const OUT = 420;
-// Difficulty levels. Normal is the game as tuned; Rookie and Hard scale the pressure. count: rats per wave and night,
-// hp: rat and nest health, speed: rat speed, dmg: damage to Purr, relay: damage to relays, boss: Royal health,
+// Difficulty levels (v76: the owner's own table; the game opens on Rookie). count: rats per wave and night, top: the most there can be at once in the
+// streets (the guards of the rats' relay come on top), reached at the end of the last night, hp: rat and nest health, speed: rat speed, dmg: damage to Purr, relay: damage to relays, boss: Royal health,
 // offline: seconds the mesh may stay offline, tower: seconds to bring down a finished rats' relay (v58), xp: upgrade points, regen: Purr's healing. Royals: warn = how long their
-// attack warnings last, combo = whether they team up in the finale, extra = extra projectiles, bcd = attack cooldowns.
+// attack warnings last, combo = whether they team up in the finale (and the Queen's kind spit one shot more), extra = extra projectiles, bcd = attack cooldowns.
 export const DIFF = {
-  rookie: { name: 'Rookie', count: 0.8, hp: 0.85, speed: 0.97, dmg: 0.7, relay: 0.7, boss: 0.65, offline: 45, tower: 45, xp: 0.6, regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take 30% less damage than on Normal, and a silent town gives you 45 s to restore the signal.' },
-  normal: { name: 'Normal', count: 1, hp: 1, speed: 1, dmg: 1, relay: 1, boss: 1, offline: 30, tower: 40, xp: 0.5, regen: 1, warn: 1, combo: true, extra: 0, bcd: 1, kid: 10, desc: 'The game as designed.' },
-  hard: { name: 'Hard', count: 1.25, hp: 1.25, speed: 1.06, dmg: 1.3, relay: 1.3, boss: 1.3, offline: 22, tower: 40, xp: 0.45, regen: 0.8, warn: 0.85, combo: true, extra: 1, bcd: 0.9, kid: 11, desc: 'More, tougher rats that hit harder, slower upgrades, and only 22 s to get a silent town talking again.' },
+  rookie: { name: 'Rookie', count: 0.8, top: 135, hp: 0.85, speed: 0.97, dmg: 0.7, relay: 0.7, boss: 0.65, offline: 45, tower: 45, xp: 0.6, regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take 30% less damage than on Normal, and a silent town gives you 45 s to restore the signal.' },
+  normal: { name: 'Normal', count: 1, top: 158, hp: 1, speed: 1, dmg: 1, relay: 1, boss: 1, offline: 40, tower: 40, xp: 0.5, regen: 1.21, warn: 1, combo: true, extra: 0, bcd: 1, kid: 10, desc: 'The game as designed.' },
+  hard: { name: 'Hard', count: 1.25, top: 195, hp: 1.18, speed: 1, dmg: 1.18, relay: 1.18, boss: 1.3, offline: 35, tower: 40, xp: 0.6, regen: 1, warn: 0.9, combo: true, extra: 1, bcd: 0.9, kid: 11, desc: 'More, tougher rats that hit harder, and only 35 s to get a silent town talking again.' },
 };
+
+// (v76, the owner) The report's ranks, A to E: the least score for A, B, C and D (the points are as they always were); quick: the share of it in a quick run.
+export const RANKS = Object.assign([13000, 10500, 8000, 4000], { quick: 0.75 });
 
 // (v62) The two avenues' names, and who lives where (house ids): Theo Novac at #1 Cinnamon Street, Bom Tuinn at #8 Maple Street, Mrs. Alvarez
 // at #1 Maple Street, the first house on Purr's way in.
@@ -127,10 +130,11 @@ export const TUNE = {
   // Purr fully (v54) and adds `hp` max health and `armor` (5% less damage) for the rest of the run, for the first `ups`
   snack: { homes: 6, hp: 10, armor: 0.05, ups: 5 },
   ev: { count: 3, speed: 10 },
-  caps: { surfaceNight: 170, phone: 120, surfaceDay: 26, sewer: 34 },
-  // Rainy nights (night 5 always, other nights from night 2 by chance): `rats` times the night's rats, spawning `rate`
-  // times faster. (v51: the children come up every night, KIDS; on night 5 the King and Queen too, NIGHT5.)
-  rain: { rats: 1.35, rate: 1.3 },
+  caps: { endless: [190, 140], surfaceDay: 26, sewer: 34 }, // endless: the most at once in Endless Night, on computers and on phones (v76: in the five nights DIFF.top, phones too)
+  // Rainy nights, blizzards in the Christmas edition (night 5 always, other nights from night 2 by chance): `rats` times the night's rats,
+  // spawning `rate` times faster. (v76, the owner) On the last night as many as DIFF.top, and `last`: the share of them that are more on top of the
+  // night's mix, of the kinds that hurt Purr most, and go straight for him. (v51: the children come up every night, KIDS; on night 5 the King and Queen too, NIGHT5.)
+  rain: { rats: 1.2, rate: 1.3, last: 0.2, kinds: ['chewer', 'spitter', 'bloater'] },
   ratHp: 1.25, // every rat's health on top of RAT_TYPES (v21: a bit tougher)
   // Royals: health is BOSSES.hp times the difficulty (fixed for the run; damage stays between fights); `dmg` scales
   // every Royal attack; `surfR` is their body radius in the streets (they hop fences they can't squeeze past).
@@ -175,7 +179,7 @@ export const KIDS = [
   { kind: 'queen', name: 'Greata', col: 0xd2692a, size: 0.8 },
   { kind: 'king', name: 'Drat', col: 0x7d6bff, size: 0.62 },
 ];
-export const KID = { hp: 2000, dmg: 0.6, rest: 0.4, warn: 0.7, size: 0.68, at: [0.07, 0.19, 0.31, 0.43] };
+export const KID = { hp: 2000, dmg: 0.6, rest: 0.4, warn: 0.7, size: 0.68, at: [0.07, 0.19, 0.31, 0.43], first: 0.35 }; // (v76, the owner) first: Bratla on night 1, after 60 seconds
 
 // (v51, 21 Dec) The Gnawer arsenal (arsenal.js; the owner's design and names): the weapons and traps of the King, the
 // Queen and their children, each in a sewer-junk version and a node-tech (upgraded) one. kit: what each Royal carries,

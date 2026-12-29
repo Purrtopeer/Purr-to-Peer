@@ -246,7 +246,7 @@ export function carKit(kind) {
       g.rbox(0.06, 0.05, 1.5, 0.015, 0x1c1e22, { x: s * 0.97, y: 1.27, z: -1.84, m: T.plastic }); // bed rails
     }
     tl.rbox(0.08, 0.5, 0.05, 0.02, 0xff2040, { x: -0.92, y: 0.98, z: -2.75 }).rbox(0.08, 0.5, 0.05, 0.02, 0xff2040, { x: 0.92, y: 0.98, z: -2.75 });
-    g.rbox(1.6, 0.16, 0.18, 0.04, 0x1c1e22, { y: 0.56, z: 2.72, m: T.plastic }).rbox(0.5, 0.06, 0.06, 0.02, 0x8d949b, { y: 0.5, z: -2.8, m: T.metal });
+    g.rbox(1.6, 0.16, 0.18, 0.04, 0x1c1e22, { y: 0.56, z: 2.65, m: T.plastic }).rbox(0.5, 0.06, 0.06, 0.02, 0x8d949b, { y: 0.5, z: -2.8, m: T.metal });
     len = 2.74;
   }
   const well = wheels(g, wh, 1), [wr, ww, rim, wx, zf, zr] = wh;

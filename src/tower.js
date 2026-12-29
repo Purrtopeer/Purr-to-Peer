@@ -112,7 +112,7 @@ export class Tower {
     if (this.mad <= 0) for (const r of this.G.rats.list) if (r.post) r.think = 0;
     this.mad = C.mad;
     const R = this.G.rats, h = R.safe;
-    if (h && h.node && this.jamT <= 0 && !R.list.some((r) => !r.dead && r.jt === h.node)) { this.jamT = 12; const q = this.G.grates[HI], r = R.spawn('jammer', q.x, q.z, 'surface', { emerge: true }); r.jt = h.node; }
+    if (h && h.node && this.jamT <= 0 && R.room > 0 && !R.list.some((r) => !r.dead && r.jt === h.node)) { this.jamT = 12; const q = this.G.grates[HI], r = R.spawn('jammer', q.x, q.z, 'surface', { emerge: true }); r.jt = h.node; }
     if (this.hp <= 0) this.destroy();
   }
   destroy() {

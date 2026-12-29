@@ -141,11 +141,13 @@ export class Rats {
       }
     }
   }
-  get cap() { return this.full ? TUNE.caps.surfaceNight : TUNE.caps.phone; } // (v63) the most at once in the streets, fewer on phones
+  // (v76, the owner) how many more there may be in the streets now, whatever brings them up (the guards of the rats' relay come on top)
+  get cap() { return this.G.st.endless ? TUNE.caps.endless[this.full ? 0 : 1] : this.G.D.top; }
+  get room() { let n = this.cap; for (const r of this.list) if (!r.dead && r.layer === 'surface' && !r.post) n--; return n; }
+  // how many come in a group that attacks a node tonight
+  get raidSize() { return Math.round(TUNE.raid.size[Math.min(this.G.st.cycle, 5) - 1] * this.G.D.count); }
   spawnLogic(dt) {
-    const G = this.G, s = G.st;
-    let n = 0;
-    for (const r of this.list) if (!r.dead && r.layer === 'surface' && !r.post) n++; // (v58: the guards of the rats' relay come on top)
+    const G = this.G, s = G.st, n = this.cap - this.room;
     if (s.phase === 'day') {
       this.dayT -= dt;
       if (this.dayT <= 0 && n < TUNE.caps.surfaceDay * G.D.count * (s.cycle > 1 ? 1 : 0.6)) { this.dayT = rand(2, 3.6) / Math.min(2, 0.8 + s.cycle * 0.25) / G.D.count; this.spawnWave(Math.random() < 0.55 ? 'nibbler' : 'snatcher'); }
@@ -158,12 +160,13 @@ export class Rats {
       let target = s.phase === 'finale' ? 16 : NT.base[ci] + (s.phaseT / G.len.night) * NT.ramp[ci];
       if (s.endless) target = 70 + s.phaseT * 0.45;
       const nests = (G.royals.nestAlive('north') ? 1 : 0.7) * (G.royals.nestAlive('south') ? 1 : 0.7);
-      const rain = s.rainy && !s.endless ? TUNE.rain : null; // rainy nights bring more of them, sooner
-      target = Math.min(s.endless && this.full ? 190 : this.cap, target * nests * (1 + 0.03 * s.royalFeed) * (1 - G.nests.cut()) * G.D.count * (rain ? rain.rats : 1));
+      // rainy nights and blizzards bring more of them, sooner; the last night as many as there can be. Room is left for a group that attacks a node
+      const rain = (s.hunt || s.rainy) && !s.endless ? TUNE.rain : null, last = rain && ci > 3;
+      target = Math.min(this.cap - this.raidSize, target * nests * (1 + 0.03 * s.royalFeed) * (1 - G.nests.cut()) * (last ? G.D.top / (NT.base[4] + NT.ramp[4]) : G.D.count * (rain ? rain.rats : 1)));
       if (n < target) {
         this.spawnT -= dt * (s.phase === 'finale' ? 0.5 : 1.0 + 0.5 * c) * (rain ? rain.rate : 1);
         let guard = 0;
-        while (this.spawnT <= 0 && guard++ < 6) { this.spawnT += 1; const n0 = this.list.length; this.spawnWave(weightedPick(NIGHT_MIX[Math.min(c, 5) - 1])); if (Math.random() < NT.hunt) for (let i = n0; i < this.list.length; i++) this.list[i].huntT = rand(...NT.for); }
+        while (this.spawnT <= 0 && guard++ < 6) { this.spawnT += 1; const n0 = this.list.length; const x = last && Math.random() < rain.last; this.spawnWave(x ? pick(rain.kinds) : weightedPick(NIGHT_MIX[ci])); if (x || Math.random() < NT.hunt) for (let i = n0; i < this.list.length; i++) this.list[i].huntT = rand(...NT.for); }
       }
       if (s.phase === 'night') { this.jamLogic(dt); this.raidLogic(dt); }
     }
@@ -172,7 +175,7 @@ export class Rats {
   // more for every `per` nodes at 80% or more, but never so many that they alone could silence the town
   jamLogic(dt) {
     const G = this.G, J = TUNE.jam, up = G.relays.filter((r) => r.alive), on = up.filter((r) => r.hp >= TUNE.hum.hp).length;
-    if (!on || (this.jamT -= dt) > 0) return;
+    if (!on || (this.jamT -= dt) > 0 || this.room < 1) return;
     this.jamT = rand(J.every[0], J.every[1]);
     let n = 0;
     for (const r of this.list) if (!r.dead && r.type === 'jammer') n++;
@@ -183,9 +186,9 @@ export class Rats {
   raidLogic(dt) {
     const G = this.G, Q = TUNE.raid, c = Math.min(G.st.cycle, 5) - 1, p = G.purr, top = p.layer === 'surface', up = G.relays.filter((r) => r.alive && r.popT >= 0);
     if ((this.raidT -= dt) > 0) return;
-    let jam = 0, n = 0; for (const r of this.list) if (!r.dead && r.layer === 'surface') { n++; if (r.type === 'jammer') jam++; }
-    const J = Math.min(Q.jam[c], Math.max(1, up.length - TUNE.relay.quietMin) - jam), size = Math.max(3, Math.round(Q.size[c] * G.D.count));
-    if (!up.length || J < 1 || n + size > this.cap + 20) { this.raidT = 3; return; }
+    let jam = 0; for (const r of this.list) if (!r.dead && r.layer === 'surface' && r.type === 'jammer') jam++;
+    const J = Math.min(Q.jam[c], Math.max(1, up.length - TUNE.relay.quietMin) - jam), size = this.raidSize;
+    if (!up.length || J < 1 || this.room < size) { this.raidT = 1; return; }
     this.raidT = Q.every[c] * rand(0.8, 1.2);
     const free = up.filter((r) => !this.list.some((q) => !q.dead && (q.jt === r || (q.raid && q.raid.rel === r)))), L = free.length ? free : up, far = (a, b) => dist2(a.x, a.z, b.x, b.z);
     const rel = top && Math.random() < 0.5 ? L.reduce((a, b) => (far(b, p) < far(a, p) ? b : a)) : pick(L);

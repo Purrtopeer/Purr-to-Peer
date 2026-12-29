@@ -543,7 +543,7 @@ export function mouseMeshes(body, eyes) { if (MICE.g) { body.mesh.geometry = MIC
 // drum at the elbow, a forearm with a vented top plate and pistons, a turning wrist ring, and a hand of three
 // two-jointed fingers and a thumb, in chrome and gunmetal with cyan lights. o: the outward side (-1, his right); turn: how far the palm looks at the body
 // instead of to the front (v68: the thumb is on its proper side).
-export function cyberArm2(up, fore, add, glowM, o, turn = 0) {
+export function cyberArm2(up, fore, add, glowM, o, turn = 0, cl = 0) { // (cl: how far the fingers close, the first one only to a trigger)
   const C1 = 0xc9d0d8, C2 = 0x2c323a, C3 = 0x14181d, CU = 0x8e97a2, W = 0xffffff, M = { m: T.metal };
   const u = new GB().sphere(0.03, C3, M, 14, 10)
     .sphere(0.043, C1, { x: o * 0.004, y: 0.006, sy: 0.82, m: T.metal }, 18, 12)
@@ -573,9 +573,11 @@ export function cyberArm2(up, fore, add, glowM, o, turn = 0) {
     .sphere(0.0041, C3, { x: o * 0.0215, y: -0.1165, z: 0.0165, m: T.metal }, 8, 6).rbox(0.0068, 0.0125, 0.0068, 0.0022, C1, { x: o * 0.0205, y: -0.1225, z: 0.0205, rz: -o * 0.15, rx: -0.6, m: T.metal });
   for (let k = 0; k < 3; k++) f.rbox(0.018, 0.0024, 0.003, 0.0008, C3, { y: -0.026 - k * 0.0075, z: 0.0215, m: T.metal });
   for (let k = -1; k <= 1; k++) {
-    const x = k * 0.0095;
-    h.sphere(0.0045, C3, { x, y: -0.12, z: 0.006, m: T.metal }, 8, 6).rbox(0.0075, 0.015, 0.0075, 0.0025, C1, { x, y: -0.128, z: 0.008, rx: -0.25, m: T.metal })
-      .sphere(0.0038, C3, { x, y: -0.136, z: 0.011, m: T.metal }, 8, 6).rbox(0.0068, 0.012, 0.0068, 0.0022, C1, { x, y: -0.143, z: 0.015, rx: -0.5, m: T.metal });
+    const x = k * 0.0095, c = cl * (k === o ? 0.3 : 1); let y = -0.12, z = 0.006, a = 0;
+    for (const [r, w, l] of [[0.0045, 0.0075, 0.016], [0.0038, 0.0068, 0.0145]]) {
+      a += 0.25 + c; h.sphere(r, C3, { x, y, z, ...M }, 8, 6); y -= Math.cos(a) * l / 2; z += Math.sin(a) * l / 2;
+      h.rbox(w, l - 0.0015, w, 0.0024, C1, { x, y, z, rx: -a, ...M }); y -= Math.cos(a) * l / 2; z += Math.sin(a) * l / 2;
+    }
   }
   st(add(fore, f.merge(h.transform(-o * turn)).build(), lit));
   st(add(fore, new GB().rbox(0.012, 0.03, 0.0025, 0.001, W, { y: -0.052, z: 0.0215 }).torus(0.0142, 0.0016, W, { y: -0.086, rx: P / 2 }, 6, 18).sphere(0.0035, W, { x: o * 0.0062 * Math.sin(turn), y: -0.108, z: -0.0062 * Math.cos(turn) }, 8, 6).build(), glowM, false));

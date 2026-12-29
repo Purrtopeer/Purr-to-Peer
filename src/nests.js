@@ -75,7 +75,7 @@ export class Nests {
     if (!n.woke && n.hp < n.maxHp * 0.6) {
       n.woke = true;
       G.S.splat();
-      const k = 3 + Math.min(3, G.st.cycle - 1);
+      const k = Math.min(3 + Math.min(3, G.st.cycle - 1), G.rats.room);
       for (let j = 0; j < k; j++) G.rats.spawn(j % 3 === 2 ? 'gnaw' : 'nibbler', n.x + rand(-1.3, 1.3), n.z + rand(-1.3, 1.3), 'surface', { emerge: true, dirt: true });
     }
     if (n.hp <= 0) this.destroy(n);

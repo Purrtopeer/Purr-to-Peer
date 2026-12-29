@@ -2,12 +2,12 @@
 import { hyp } from './util.js';
 import { CAPS } from './config.js';
 // (v60, the owner's wish) The keys, which the player can change in the pause hub (KEYS; computers). Always there as well: the arrows (move), Enter
-// (build / repair / sewer), Esc (pause), the number pad's 1-5, + and - (zoom), ` (developer menu), 1-3 for the upgrade cards.
+// (build / repair / sewer), Esc (pause), the number pad's 1-5, + and - (zoom), 1-3 for the upgrade cards.
 export const KEYS = {
   up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', pounce: 'Space', zoomies: 'KeyE', ctx: 'KeyF', bomb: 'KeyQ', i1: 'Digit1', i2: 'Digit2', i3: 'Digit3', i4: 'Digit4', i5: 'Digit5',
   aim: 'Tab', read: 'KeyT', cam: 'KeyC', turnL: 'KeyZ', turnR: 'KeyX', camlock: 'KeyL', hud: 'KeyH', radar: 'KeyR', mute: 'KeyM', pause: 'KeyP',
 };
-const FIXED = { Enter: 'ctx', NumpadEnter: 'ctx', Escape: 'pause', Backquote: 'dev', Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut' };
+const FIXED = { Enter: 'ctx', NumpadEnter: 'ctx', Escape: 'pause', Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut' };
 export class Input {
   constructor(canvas) {
     this.keys = new Set();

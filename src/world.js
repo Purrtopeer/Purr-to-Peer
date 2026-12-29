@@ -211,7 +211,7 @@ export function pavedRects(houses, garden = false) {
     if (!garden || h.template === 1) continue;
     const bz = h.front + f * 2.95, L = (u) => h.x + u * f;
     R(L(-0.2) - 1.6, h.front + f * 2.85, L(-0.2) + 1.6, h.front + f * 3.75, 'garden');
-    for (const u of h.template === 0 ? [-4.7, -0.6, 1.1] : [-4.7]) R(L(u) - 1, bz - 1, L(u) + 1, bz + 1, 'garden');
+    for (const u of h.template === 0 ? [-4.7, -0.6, 0.7] : [-4.7]) R(L(u) - 1, bz - 1, L(u) + 1, bz + 1, 'garden');
   }
   return out;
 }
@@ -244,7 +244,7 @@ export function buildSurface(seed = 20261210) {
       template: id === DOC || id === BOMH ? 0 : (row * 2 + col * 2 + (col % 3 === 0 ? 1 : 0)) % 3, // (v62: the two inventors' houses have a real porch)
       color: PASTELS[(row + col * 3) % 4],
       doorstep: { x: cx - 2.6 * sx, z: front + facing * 1.7 },
-      park: { x: cx + 3.5 * sx, z: (front + curb) / 2 },
+      park: { x: cx + 3.5 * sx, z: (front + curb) / 2 + sx * 0.13 }, // (v75: 13 cm more room before the house; a pickup, 5.5 m long, stood in its flower boxes. No more than that: its tail would be in the big rats' way along the curb)
       laneZ: aveZ + (aveZ === UPPER_Z ? 2.2 : -2.2),
       name: names[houses.length % names.length], address: `#${num} ${ave}`,
       signal: 0, cleared: false, clearedOnce: false, fishCd: 20 + rnd() * 30, ev: null,
@@ -289,9 +289,9 @@ export function buildSurface(seed = 20261210) {
     trees.push({ x: -96.5 + rnd() * 1.5, z, h: 10 + rnd() * 2, tint: rnd() < 0.4 });
     trees.push({ x: 96 + rnd() * 1.5, z, h: 10 + rnd() * 2, tint: rnd() < 0.4 });
   }
-  for (const [x, z] of [[-48, -61], [-8, -62], [31, -60], [53, -62], [-30, 61], [12, 62], [46, 60], [-62, 59]]) trees.push({ x, z, h: 9 + rnd() * 2, tint: rnd() < 0.5 });
+  for (const [x, z] of [[-48, -61], [-8, -62], [31, -60], [53, -62], [-30, 61], [12, 62], [46, 61], [-62, 61]]) trees.push({ x, z, h: 9 + rnd() * 2, tint: rnd() < 0.5 });
   trees.push({ x: MAPLE[0], z: MAPLE[1], h: 7.4, maple: true });
-  const hero = { x: -78.6, z: 3.2, h: 16.5, tint: false, hero: true };
+  const hero = { x: CUL.x, z: CUL.z, h: 16.5, tint: false, hero: true };
   trees.push(hero);
   for (const t of trees) g.disc(t.x, t.z, t.hero ? 0.7 : 0.55, 1);
 
