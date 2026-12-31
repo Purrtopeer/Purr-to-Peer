@@ -73,7 +73,7 @@ export class Racks {
   }
   // Purr's shot at the Gnawer: he bursts like any of them, and his bat falls
   kill(quiet) {
-    const G = this.G, b = this.b, C = G.combat; if (b.dead) return; b.dead = 1; this.thug.root.visible = false;
+    const G = this.G, b = this.b, C = G.combat; if (b.dead) return; b.dead = 1; this.thug.root.visible = false; if (!G.royals.finale) G.addPoints(100); // (v79, the owner)
     if (!quiet) { G.S.squeak(); G.S.hit(); C.burst(b.x, 0.35, b.z, 0x4a4440, 4, 'sewer', 1.2); C.burst(b.x, 0.4, b.z, 0x8a5a34, 16, 'sewer', 3.4); C.burst(b.x, 0.45, b.z, 0x9fe8ff, 10, 'sewer', 2.8); C.glow(b.x, 0.45, b.z, 0x9fe8ff, 1.1, 'sewer'); }
     // the bat stays where it falls
     const m = this.thug.bat; this.G.R.sewer.add(m); m.scale.setScalar(this.thug.b.sz); m.position.set(b.x - 0.3, 0.032, b.z + 0.42); m.rotation.set(PI / 2, 0, 1.15); m.visible = true;

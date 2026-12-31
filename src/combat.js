@@ -248,8 +248,7 @@ export class Combat {
           this.shoot('star', fx, fz, aj, 17, W.dmg[i] * dm, { pierce: 2, life: W.range / 17, stun: 0.8, conduct: true, y: fy });
           if (j < 2) this.burst(fx, fy, fz, PAL.cyan, 2, p.layer, 1.2);
         }
-        G.S.shuriken();
-        return true;
+        return true; // (v79, the owner) the stars make no sound, at any level
       }
       case 'static': {
         const first = this.pickTarget(W.range, false, true);
@@ -543,7 +542,7 @@ export class Combat {
     this.G.R.boomLight && this.G.R.boomLight(b.x, 1.1, b.z, R0, VI);
     G.S.boom(); G.S.zap();
     G.shake(0.3);
-    if (b.lv >= 6) for (let i = 0; i < 4; i++) this.booms.push({ x: b.x + rand(-3, 3), z: b.z + rand(-3, 3), layer: b.layer, dmg: b.dmg * 0.4, r: 2.2, t: 0.35 + i * 0.12 });
+    if (b.lv >= 6) for (let i = 0; i < 4; i++) this.booms.push({ x: b.x + rand(-3, 3), z: b.z + rand(-3, 3), layer: b.layer, dmg: b.dmg / 3, r: 2.2, t: 0.35 + i * 0.12 }); // (28 each)
     // (v62) from level 4 on it blasts a shut gate open; any Treat clears the Royals' traps it goes off beside
     if (b.lv >= GATE.bomb && b.layer === 'sewer') G.gates.blast(b.x, b.z, b.r);
     G.arsenal.blast(b.x, b.z, b.r, b.layer);
@@ -674,7 +673,7 @@ export class Combat {
       if (b.cd > 0 || Math.abs(da) > 0.25) continue;
       b.cd = 0.26; b.kick = 1; b.side = -(b.side || 1);
       const s = Math.sin(b.a), c = Math.cos(b.a), x = b.x + s * 0.34 + c * 0.05 * b.side, z = b.z + c * 0.34 - s * 0.05 * b.side;
-      this.proj.push({ kind: 'hair', x, z, x0: x, z0: z, y: 0.42, vx: s * 22, vz: c * 22, a: b.a, dmg: 7 + 3 * b.lv, layer: b.layer, life: 0.45, pierce: 0, knock: 1.5, stun: 0, ric: 0, hit: new Set(), spin: rand(0, 6), w: null });
+      this.proj.push({ kind: 'hair', x, z, x0: x, z0: z, y: 0.42, vx: s * 22, vz: c * 22, a: b.a, dmg: [10, 15, 17][b.lv - 1], layer: b.layer, life: 0.45, pierce: 0, knock: 1.5, stun: 0, ric: 0, hit: new Set(), spin: rand(0, 6), w: null });
       this.glow(x, 0.42, z, AM, 0.5, b.layer); G.S.sentry();
     }
     keep(this.boxes, (b) => b.t > 0);
@@ -700,7 +699,7 @@ export class Combat {
       const sticky = G.up.stickyMat; // (v51) a sticky mat shocks bosses too (they wade through it slowed)
       for (const e of G.enemiesNear(m.x, m.z, 2.1, m.layer, this.tmp2)) {
         if ((e.isBoss && !sticky) || Math.abs(e.x - m.x) > 1.6 || Math.abs(e.z - m.z) > 1.6) continue;
-        G.damageEnemy(e, (e.isBoss ? 5 : 7) * m.lv, { stun: e.isBoss ? 0 : 0.3 });
+        G.damageEnemy(e, [7, 17, 25][m.lv - 1] * (e.isBoss ? 5 / 7 : 1), { stun: e.isBoss ? 0 : 0.3 });
         this.arc(m.x + rand(-1.4, 1.4), 0.1, m.z + rand(-1.4, 1.4), e.x, 0.25, e.z, PAL.cyan);
       }
     }
@@ -834,7 +833,7 @@ export class Combat {
       c.t -= dt; c.tick -= dt;
       if (c.tick <= 0) {
         c.tick = 0.4;
-        if (p.layer === c.layer && dist2(p.x, p.z, c.x, c.z) < c.r * c.r) G.hurtPurr(3.5, c.x, c.z, 'toxic');
+        if (p.layer === c.layer && dist2(p.x, p.z, c.x, c.z) < c.r * c.r) G.hurtPurr(4.2, c.x, c.z, 'toxic');
         for (const e of G.enemiesNear(c.x, c.z, c.r, c.layer, this.tmp2)) if (!e.isBoss && !e.isNest && e.type !== 'bloater') G.damageEnemy(e, 3, {});
       }
     }

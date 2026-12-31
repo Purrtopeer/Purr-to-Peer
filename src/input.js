@@ -2,10 +2,11 @@
 import { hyp } from './util.js';
 import { CAPS } from './config.js';
 // (v60, the owner's wish) The keys, which the player can change in the pause hub (KEYS; computers). Always there as well: the arrows (move), Enter
-// (build / repair / sewer), Esc (pause), the number pad's 1-5, + and - (zoom), 1-3 for the upgrade cards.
+// (build / repair / sewer), Esc (pause), the number pad's 1-5, + and - (zoom), 1-3 for the upgrade cards. (v79, the owner: R builds, a tap on
+// Shift switches the radar, F does nothing.)
 export const KEYS = {
-  up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', pounce: 'Space', zoomies: 'KeyE', ctx: 'KeyF', bomb: 'KeyQ', i1: 'Digit1', i2: 'Digit2', i3: 'Digit3', i4: 'Digit4', i5: 'Digit5',
-  aim: 'Tab', read: 'KeyT', cam: 'KeyC', turnL: 'KeyZ', turnR: 'KeyX', camlock: 'KeyL', hud: 'KeyH', radar: 'KeyR', mute: 'KeyM', pause: 'KeyP',
+  up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', pounce: 'Space', zoomies: 'KeyE', ctx: 'KeyR', bomb: 'KeyQ', i1: 'Digit1', i2: 'Digit2', i3: 'Digit3', i4: 'Digit4', i5: 'Digit5',
+  aim: 'Tab', read: 'KeyT', cam: 'KeyC', turnL: 'KeyZ', turnR: 'KeyX', camlock: 'KeyL', hud: 'KeyH', radar: 'ShiftLeft', mute: 'KeyM', pause: 'KeyP',
 };
 const FIXED = { Enter: 'ctx', NumpadEnter: 'ctx', Escape: 'pause', Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut' };
 export class Input {
@@ -25,17 +26,20 @@ export class Input {
     this.map = { ...KEYS }; this.cap = {}; // cap: what is written on a key the player has set, as their keyboard says
     // 1-3 also pick upgrade cards on the banner
     const acts = (c) => { const d = /^(?:Digit|Numpad)([1-5])$/.exec(c), a = Object.keys(this.map).filter((k) => this.map[k] === c); if (FIXED[c]) a.push(FIXED[c]); if (d) { if (d[1] < 4) a.push('b' + d[1]); if (c[0] === 'N') a.push('i' + d[1]); } return a; };
+    const code = (e) => e.code.replace('ShiftRight', 'ShiftLeft'); // either Shift key
     const PREVENT = new Set(['Space', 'Tab', 'Slash', 'Quote', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     window.addEventListener('keydown', (e) => {
       // (v52) with Cmd, Ctrl or Alt held it is the browser's or the computer's shortcut (Cmd-R, Ctrl-C), not the game's;
       // and a Mac never says when a letter is let go while Cmd is down, so nothing stays pressed
+      const c = code(e); if (!e.repeat) this.tap = 0;
       if (e.metaKey || e.ctrlKey || e.altKey) { this.keys.clear(); return; }
-      if (PREVENT.has(e.code)) e.preventDefault();
+      if (PREVENT.has(c)) e.preventDefault();
       this.gesture();
-      this.keys.add(e.code);
-      if (!e.repeat) for (const x of acts(e.code)) this.pressed.add(x);
+      this.keys.add(c);
+      if (!e.repeat) for (const x of acts(c)) if (x === 'radar' && e.shiftKey) this.tap = e.timeStamp; else this.pressed.add(x);
     }, { passive: false });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    // (v79) the radar on Shift: only a short tap switches it, when the key comes up; holding it (to run, as in other games) or Shift + scroll (tilt) does not
+    window.addEventListener('keyup', (e) => { const c = code(e); this.keys.delete(c); if (e.timeStamp - this.tap < 400 && acts(c).includes('radar')) this.pressed.add('radar'); });
     window.addEventListener('blur', () => { this.keys.clear(); this.joyEnd(); this.look = null; });
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // no browser menu on a right-click in the game
@@ -43,7 +47,7 @@ export class Input {
     canvas.addEventListener('pointerleave', () => { this.mouse.inside = false; });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (e.shiftKey) { this.tilt += Math.sign(e.deltaY || e.deltaX) * 0.06; return; } // Shift + scroll tilts (trackpads)
+      if (e.shiftKey) { this.tap = 0; this.tilt += Math.sign(e.deltaY || e.deltaX) * 0.06; return; } // Shift + scroll tilts (trackpads)
       // a sideways swipe (trackpad, Magic Mouse, tilting wheel) turns the camera around Purr
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { this.yawD += Math.max(-0.25, Math.min(0.25, e.deltaX * (e.deltaMode ? 16 : 1) * 0.004)); return; }
       this.pressed.add(e.deltaY > 0 ? 'zoomOut' : 'zoomIn');
@@ -101,7 +105,7 @@ export class Input {
     this.joy.active = false; this.joy.id = null; this.joy.x = 0; this.joy.z = 0;
   }
 
-  // (v60) a key's name on screen: SPACE, F, 1 …
+  // (v60) a key's name on screen: SPACE, R, 1 …
   name(a) { const c = this.map[a]; return this.cap[c] || c.replace(/^(Key|Digit)/, '').replace(/^(Shift).*/, '$1').toUpperCase(); }
   gesture() { if (this.onGesture) this.onGesture(); }
   takeTilt() { const t = this.tilt; this.tilt = 0; return t; }

@@ -246,7 +246,7 @@ export class Game {
     this.ui.onStart();
     this.S.meow(1.1);
     this.story.talk('van', { now: 1 }); // (v58) the opening, in the van
-    if (this.ui.holds()) { this.opening = 1; this.R.cinematic = { x: VAN.x + 0.3, z: VAN.z + 1.5, dist: this.R.w < this.R.h ? 0.42 : 0.4, pitch: 0.3, yaw: 0.24, y: 1.25 }; this.R.follow(0, 0, 0, true); this.ui.cinematic(true); }
+    if (this.ui.holds()) { this.opening = 1; this.R.cinematic = { x: VAN.x + 0.3, z: VAN.z + 1.5, dist: this.R.w < this.R.h ? 0.42 : 0.4, pitch: 0.3, yaw: 0.24, y: 1.55 }; this.R.follow(0, 0, 0, true); this.ui.cinematic(true); }
     this.say('MESH', 'Their system is still online. Checking the status of their network… Five houses here still have a node, all of them damaged.');
     this.story.talk('day1', { now: 1, then: () => this.toast('DAY 1', 'phase') }); // (v60: day 1 had neither its banner nor its line)
     this.hint('Stand in the ring under a node to repair it. At 80% its house has full power again, and its sound keeps rats away.');
@@ -475,7 +475,7 @@ export class Game {
       h.clearedOnce = true;
       h.fishCd = 6;
       if (!this.gifts.homes.some((q) => q.id === h.id)) this.say(`${h.name} · ${h.address}`, pick(DAY_LINES), { resident: true }); // (v60: the two inventors have a talk of their own)
-      this.addPoints(1);
+      this.addPoints(this.D.earn[2]);
     }
   }
 
@@ -511,7 +511,7 @@ export class Game {
       const r = this.addRelay(c.h, T.newHp, false);
       this.toss(r, kit, false);
       this.st.relaysBuilt++;
-      this.addPoints(TUNE.upgrade.relay);
+      this.addPoints(this.D.earn[0]);
       this.toast(`${r.label} built`, 'good');
       if (this.st.relaysBuilt === 1) { this.say('MESH', 'New node up and connected to the mesh.'); this.story.tell('J-14'); }
     } else if (c.act === 'rebuild') {
@@ -673,7 +673,7 @@ export class Game {
     if (n && s.cycle > 1) {
       s.thanks += n;
       this.addScrap(n * 2);
-      this.addPoints(n);
+      this.addPoints(n * this.D.earn[3]);
       const h = pick(this.houses);
       s.thankI = ((s.thankI ?? Math.floor(Math.random() * 4)) + 1) % 4;
       const [t, a] = THANKS[s.thankI], who = `${h.name} · ${h.address}`, words = `${t} (+${n * 2} scrap from ${n} porch${n > 1 ? 'es' : ''})`;
@@ -1049,7 +1049,7 @@ export class Game {
       c.t += dt;
       if (p.layer === 'surface' && dist2(p.x, p.z, c.x, c.z) < 0.8) {
         c.dead = true; s.catnip++; s.catnipEaten++;
-        this.addPoints(TUNE.upgrade.catnip); this.healPurr(8); p.nipT = 6; this.zoomUp();
+        this.addPoints(this.D.earn[1]); this.healPurr(8); p.nipT = 6; this.zoomUp();
         this.S.pickup(); this.combat.popText(c.x, c.z, '+CATNIP', '#00ff88');
         if (s.catnipEaten === 1) this.hint('Catnip: +upgrade points, a short fire-rate rush and a third of the Zoomies bar.');
       }
@@ -1234,7 +1234,7 @@ export class Game {
   }
   setZoom(z) { this.settings.zoom = clamp(z, 0.7, CAMS[CAMS.length - 1][1]); this.R.zoom = this.settings.zoom; }
   // extra camera pitch on top of the height's own angle (radians): positive looks more straight down
-  setTilt(t) { this.settings.tilt = clamp(t, -0.32, 0.62); this.R.tilt = this.settings.tilt; }
+  setTilt(t) { this.settings.tilt = clamp(t, 0.045 - this.R.slope, 0.62); this.R.tilt = this.settings.tilt; } // (v78: down to Purr's height)
   // camera turn around Purr (radians on top of the diagonal view), kept within one turn
   setYaw(y) { this.settings.yaw = Math.atan2(Math.sin(y), Math.cos(y)); this.R.yawOff = this.settings.yaw; }
   // back to the plain diagonal view, unless the camera is locked (then height changes keep the player's angle)
@@ -1359,12 +1359,11 @@ export class Game {
     ease(this.sewCut.on, play && p.layer === 'sewer' && this.sewerHides(c, p) ? 1 : 0);
   }
   // Does solid ground (up to the wall tops) or a cistern pillar lie on a line from the camera to Purr's feet, middle
-  // or head? Walked from Purr towards the camera in 0.25 m steps, only below the wall tops.
+  // or head? Walked from Purr towards the camera in 0.25 m steps, only below the wall tops (v78: all the way to a camera that is tilted down below them).
   sewerHides(c, p) {
     const g = this.sew.grid, gm = this.sew.gateMask, H = this.sewH;
     for (const y of HOLE_Y) {
-      if (c.y <= H) continue;
-      const t1 = (H - y) / (c.y - y), n = Math.ceil((hyp(c.x - p.x, c.z - p.z) * t1) / 0.25);
+      const t1 = c.y > H ? (H - y) / (c.y - y) : 1, n = Math.ceil((hyp(c.x - p.x, c.z - p.z) * t1) / 0.25);
       for (let k = 1; k <= n; k++) {
         const t = (k / n) * t1, x = p.x + (c.x - p.x) * t, z = p.z + (c.z - p.z) * t;
         if (g.at(x, z) !== 0 && gm.at(x, z) !== 1) return true;
@@ -1398,7 +1397,7 @@ export class Game {
     pr.material.opacity = (this.st.layer === 'sewer' ? 0.6 : 0.3 + 0.45 * R.winBoost) * (p.hurtT > 0 ? 0.3 : 1);
     pr.material.color.set(p.hurtT > 0 ? PAL.red : p.zoomT > 0 ? PAL.orange : PAL.cyan);
     pr.scale.multiplyScalar(Math.max(1, R.zoom * 0.8)); // keep Purr easy to find from the high cameras
-    if (this.opening) { M.root.position.set(VAN.x + 0.42, 0.66, VAN.z + 0.98); M.root.rotation.set(0, 0.1, 0); M.root.visible = true; }
+    if (this.opening) { M.root.position.set(VAN.x + 0.42, 0.96, VAN.z + 0.98); M.root.rotation.set(0, 0.1, 0); M.root.visible = true; }
     // the van: doors swing / slide open with the bay Purr stands in, the bay marks light up, the roof beacon blinks
     // after dark and flares when he loads
     const V = this.van, ease = (k) => k * k * (3 - 2 * k), er = ease(V.rearT || 0), es = V.sideT || 0;
@@ -1481,27 +1480,27 @@ export class Game {
       for (const h of this.headsets) if (h.key && h.layer === this.st.layer) { const ph = (this.time * 0.8 + h.key * 0.5) % 1; this.keyRing.color(this.keyRing.push(h.x, (h.y ?? 0.5) - 0.42, h.z, 0, 0.18 + ph * 0.32, 0, 0, 0.18 + ph * 0.32, 1, 0.18 + ph * 0.32), h.key === 1 ? PAL.red : PAL.cheese, (1 - ph) * 0.9); }
       HB.end(); HW.end(); for (const k of this.keyInst) for (const q of k) q.end(); this.keyRing.end();
     }
-    // node cubes: an arc out of Purr's fur pocket up to the spot on the wall, a glow-up there, then they shrink into the
-    // unfolding node
+    // node cubes: an arc out of Purr's fur pocket up to the spot on the wall, there they glow and unfold (v80: from 1.3 cm to a hand's breadth), then
+    // they shrink into the node. In the air one sees their light more than the cube. The cube the scrap snaps into is a hand's breadth at once
     const KB = this.kitInst, KW = this.kitGlow;
     KB.begin(); KW.begin();
     for (const r of this.relays) {
       const c = r.cube, t = r.popT;
       if (!c || !r.alive || (!c.kit && t < -0.62)) continue; // scrap shards are drawn with the scrap until they snap together
       const tx = r.wx + 0.06;
-      let x = tx, z = r.wz + 0.06, y = r.wy, s = 1, spin, glow;
+      let x = tx, z = r.wz + 0.06, y = r.wy, s = 1, spin, glow, w = 1;
       if (t < -0.62) {
         const k = (t + 1.1) / 0.48;
-        x = c.x0 + (tx - c.x0) * k; z = c.z0 + (r.wz + 0.06 - c.z0) * k; y = 0.55 + (r.wy - 0.55) * k + Math.sin(k * Math.PI) * 1.4; spin = k * 7; glow = 1.4;
+        x = c.x0 + (tx - c.x0) * k; z = c.z0 + (r.wz + 0.06 - c.z0) * k; y = 0.55 + (r.wy - 0.55) * k + Math.sin(k * Math.PI) * 1.4; spin = k * 7; glow = 9; w = 2.7;
       } else if (t < 0) {
         const k = (t + 0.62) / 0.62;
-        y = r.wy + Math.sin(k * 9) * 0.03 * (1 - k); spin = 7 + k * k * 5; s = 1 + 0.3 * k * k; glow = 1.6 + 4 * k;
+        y = r.wy + Math.sin(k * 9) * 0.03 * (1 - k); spin = 7 + k * k * 5; s = 1 + 12.5 * (c.kit ? k * k : 0.6 + 0.4 * k); glow = 1.6 + 4 * k;
       } else {
         const k = t / 0.4;
-        s = 1.3 * (1 - k); spin = 12 + k * 6; glow = 5.5;
+        s = 13.5 * (1 - k); spin = 12 + k * 6; glow = 5.5;
       }
       KB.push(x, y, z, spin, s);
-      KW.color(KW.push(x, y, z, spin, s), PAL.cyan, glow);
+      KW.color(KW.push(x, y, z, spin, s * w), PAL.cyan, glow);
     }
     KB.end(); KW.end();
     // houses: (v51) a working node powers its house: steady once the house is back on the mesh (node 80%+), browning out
@@ -1569,7 +1568,9 @@ export class Game {
       if (this.mode === 'play' && p.layer === 'surface') for (const h of this.houses) { const d = dist(p.x, p.z, h.sx, h.sz); if (d < 5) k = Math.max(k, clamp((5 - d) / 2.2, 0, 1)); }
       this.camLift = damp(this.camLift || 0, k, 3, dt);
       const L = this.camLift * clamp(((R.coverage() * R.h) / R.w - 9.3) * 0.35 + 1.3, 1.1, 2.8); // more on tall phone screens (their speech box sits up top)
-      R.follow(p.x - Math.sin(R.yaw) * L, p.z - Math.cos(R.yaw) * L, dt);
+      // (v78) tilted down: how far behind Purr is there room for the camera
+      if (R.low) { const S = this.sight, x = p.x + Math.sin(R.yaw) * 45, z = p.z + Math.cos(R.yaw) * 45, a = S.cast(S.grid(p.layer), p.x, p.z, x, z, 3, true), b = p.layer === 'surface' ? S.carHit(p.x, p.z, x, z) : -1, m = Math.min(a < 0 ? 45 : a, b < 0 ? 45 : b) - 0.35; R.room = damp(R.room, Math.min(m, 20), m < R.room ? 5 : 2.5, dt); }
+      R.follow(p.x - Math.sin(R.yaw) * L * (1 - R.low), p.z - Math.cos(R.yaw) * L * (1 - R.low), dt);
     }
     this.I.yaw = R.yaw;
     this.rats.render(); this.evs.render(); this.combat.render(); this.royals.render(); this.arsenal.render(); this.gates.render(); this.nests.render(); this.tower.render(); this.gifts.render(); this.hum.render(dt); this.prison.update(dt); this.end.step(dt); this.meet.step(dt); this.end.war.render(dt);

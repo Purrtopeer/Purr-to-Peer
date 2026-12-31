@@ -408,7 +408,7 @@ export class UI {
   }
   // (v60) the KEYS tab waits for a key for this.grab: a key that does something else changes places with it (Esc and the keys that stay as they are: no change)
   setKey(e) {
-    const I = this.I, M = I.map, a = this.grab, c = e.code;
+    const I = this.I, M = I.map, a = this.grab, c = e.code.replace('ShiftRight', 'ShiftLeft');
     if (e.repeat) return;
     if (c && !/^(Escape|Control|Alt|Meta|OS|Fn|F\d|Enter|Numpad|Arrow|Caps)/.test(c)) {
       const b = Object.keys(M).find((k) => M[k] === c);
@@ -530,7 +530,7 @@ export class UI {
       for (const k in PERKS) row(PERKS[k].name, U.perks[k], PERKS[k].max);
       row('Sticky Zap Mat (Glue 3 + Zap Mat 3)', U.stickyMat ? 1 : 0, 1, true);
       B.appendChild(box);
-      this.note(B, `Upgrades taken: ${U.level}. Banners need ${Math.max(0, Math.ceil(U.next - U.points))} more points; minimum 42 s between banners.`);
+      this.note(B, `Upgrades taken: ${U.level}. Banners need ${Math.max(0, Math.ceil(U.next - U.points))} more points; minimum ${TUNE.upgrade.cooldown} s between banners.`);
     } else if (this.tab === 'keys') { // (v60, his wish)
       const g = document.createElement('div'); g.className = 'keyg';
       for (const [a, label] of KEY_LIST) {
@@ -707,7 +707,7 @@ export class UI {
     const G = this.G, cam = G.R.camera, W = G.R.w, H = G.R.h, gb = G.gates.btn, B = this.gbtn;
     let n = 0;
     cls(B, 'show', !!gb && G.mode === 'play' && G.purr.layer === 'sewer' && !G.R.cinematic); cls(B, 'on', !!G.gates.melt);
-    if (gb) { _v.set(gb.x, 1.2, gb.z).project(cam); B.style.transform = `translate(${clamp(((_v.x + 1) / 2) * W, 30, W - 30)}px, ${clamp(((1 - _v.y) / 2) * H, 90, H - 60)}px)`; }
+    if (gb) { _v.set(gb.x, 1.2, gb.z).project(cam); if (_v.z > 1) _v.set(0, -1, 0); B.style.transform = `translate(${clamp(((_v.x + 1) / 2) * W, 30, W - 30)}px, ${clamp(((1 - _v.y) / 2) * H, 90, H - 60)}px)`; }
     if (G.mode === 'play') {
       // (v52) they stay off the talk box, the items, the radar, the buttons, Purr and each other (on a phone held
       // sideways they all sat on Purr)
@@ -720,10 +720,11 @@ export class UI {
         if (inc.layer !== G.st.layer && !(G.st.layer === 'sewer' && G.hasSignal)) continue;
         _v.set(inc.x, 0.6, inc.z).project(cam);
         const px = ((_v.x + 1) / 2) * W, py = ((1 - _v.y) / 2) * H;
-        if (_v.z < 1 && px > 10 && px < W - 10 && py > top - 40 && py < H - 10) continue;
+        const ux = inc.x - G.purr.x, uz = inc.z - G.purr.z;
+        if (_v.z < 1 && px > 10 && px < W - 10 && py > top - 40 && py < H - 10 && !(G.R.low && ux * ux + uz * uz > 600)) continue; // (v78: a lowered camera has the whole street in the picture: an arrow for what is further than 25 m)
         // the way there on the ground, as the stick would take him (v52: a place behind the camera, z > 1, came out
         // mirrored, and its arrow pointed the opposite way)
-        const ux = inc.x - G.purr.x, uz = inc.z - G.purr.z, dx = ux * cosY - uz * sinY, dy = ux * sinY + uz * cosY, lr = dx < 0 ? -1 : 1;
+        const dx = ux * cosY - uz * sinY, dy = ux * sinY + uz * cosY, lr = dx < 0 ? -1 : 1;
         let t = Infinity, up = top;
         if (ph && !side && dy < 0) { const y = K ? K.bottom + 18 : 96; if (y < top && cx + (dx * (y - cy)) / dy < W - 150) up = y; } // (upright phone: left of the radar there is room above the pop-ups)
         if (dx > 0) t = Math.min(t, (right - cx) / dx); else if (dx < 0) t = Math.min(t, (24 - cx) / dx);

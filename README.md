@@ -13,10 +13,11 @@ This is the Christmas Edition, made for the [1MB Game Challenge](https://www.1mb
 | Move | WASD or arrow keys | drag anywhere |
 | Pounce | Space | POUNCE |
 | Zoomies on and off | E | ZOOMIES |
-| Install or fix a node, use a ladder | F or Enter | the button that appears |
+| Install or fix a node, use a ladder | R or Enter | the button that appears |
 | Use an item | 1 to 5 | round buttons on the right |
 | Throw or plant | Q | THROW / PLANT |
 | Camera height | C or the mouse wheel | camera button |
+| Small round map on and off | Shift | in the pause menu |
 | Pause and settings | P or Esc | II |
 
 Purr's weapons fire on their own.

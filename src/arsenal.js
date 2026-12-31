@@ -63,7 +63,7 @@ export class Arsenal {
   pick(b, dP, see) {
     const G = this.G, R = G.royals, cd = b.cd, p = G.purr;
     if (cd.wpn > 0) return false;
-    const k0 = b.child ? KID.rest : 1, mul = R.mul(b) * this.C(), W = R.W() * (b.child ? KID.warn : 1), kit = this.kit(b), used = b.used || (b.used = {}), alt = b.alt || (b.alt = {});
+    const k0 = b.B.rest, mul = R.mul(b) * this.C(), W = R.W() * (b.child ? KID.warn : 1), kit = this.kit(b), used = b.used || (b.used = {}), alt = b.alt || (b.alt = {});
     const lob = () => G.sight.canThrow(b.x, b.z, p.x, p.z, b.layer);
     const fits = (k, t) => k === 'gun' ? see && dP > 4 && dP < (t > 1 ? 20 : 16)
       : k === 'flea' ? dP > 5 && dP < 15 && lob()
@@ -98,23 +98,23 @@ export class Arsenal {
   run(b, a, dt, dP, onLayer) {
     const G = this.G, R = G.royals, p = G.purr, ly = b.layer, L = R.L(b), two = a.tr > 1;
     const face = (x, z, k = 10) => { b.yaw += angDiff(b.yaw, Math.atan2(x - b.x, z - b.z)) * Math.min(1, dt * k); };
-    const dmg = (k) => R.dmg(b, GNAW.dmg[k] * this.D());
+    const dmg = (k) => this.pain(b, k);
     switch (a.kind) {
       case 'w_gun': { // rusty rivets in a fan at where he is (3, 4 at level 3, 5 at level 5); Volt Gun: a charged rivet (two when enraged) where he's going
-        const kid = !!b.child, v = two ? (kid ? 34 : 26) : kid ? 30 : 21, aim = kid ? R.meetAt(b.x, b.z, v, L, Math.max(0, a.T - a.t)) : two ? R.lead(0.45, 5, L) : { x: p.x, z: p.z }; // (v63, the owner: the children fire bursts, faster and closer together, at where he will really be)
-        face(aim.x, aim.z, kid ? 18 : 12);
+        const v = two ? 34 : 30, aim = R.meetAt(b.x, b.z, v, L, Math.max(0, a.T - a.t)); // (v63, the owner: the children fire bursts, faster and closer together, at where he will really be)
+        face(aim.x, aim.z, 18);
         if (two && Math.random() < dt * 20) { const h = this.hand(b); G.combat.glow(h.x, h.y, h.z, CYAN, 0.15 + (0.3 * a.t) / a.T, ly); }
         if (a.t < a.T) return;
         const h = this.hand(b);
         if (two) {
-          for (let i = 0; i < (kid || b.phase >= 2 ? 2 : 1); i++) this.shoot('volt', h, kid ? Math.atan2(aim.x - h.x, aim.z - h.z) + (i - 0.5) * 0.05 : i ? Math.atan2(p.x - h.x, p.z - h.z) : Math.atan2(aim.x - h.x, aim.z - h.z), v, dmg('volt'), ly, 20);
+          for (let i = 0; i < 2; i++) this.shoot('volt', h, Math.atan2(aim.x - h.x, aim.z - h.z) + (i - 0.5) * 0.05, v, dmg('volt'), ly, 20);
           G.combat.glow(h.x, h.y, h.z, CYAN, 0.7, ly); G.S.zap();
         } else {
-          const a0 = Math.atan2(aim.x - h.x, aim.z - h.z), n = 3 + this.N(), e = kid ? 0.01 : 0.04;
-          for (let i = 0; i < n; i++) this.shoot('rivet', h, a0 + (i - (n - 1) / 2) * (kid ? 0.04 : 0.17) + rand(-e, e), v, dmg('rivet'), ly, 16);
+          const a0 = Math.atan2(aim.x - h.x, aim.z - h.z), n = 3 + this.N(), e = 0.01;
+          for (let i = 0; i < n; i++) this.shoot('rivet', h, a0 + (i - (n - 1) / 2) * 0.04 + rand(-e, e), v, dmg('rivet'), ly, 16);
           G.combat.burst(h.x, h.y, h.z, 0x8a6a4a, 5, ly, 2); G.S.bonk();
         }
-        if (kid && (a.n = (a.n ?? (two ? 2 : 3)) - 1) > 0) { a.t = a.T - (two ? 0.34 : 0.24); return; }
+        if ((a.n = (a.n ?? (two ? 2 : 3)) - 1) > 0) { a.t = a.T - (two ? 0.34 : 0.24); return; }
         R.recover(b, 0.35, 1);
         return;
       }
@@ -123,7 +123,7 @@ export class Arsenal {
         if (a.t < a.T) return;
         const h = this.hand(b);
         for (let i = 0; i < (b.child || (two && b.phase >= 2) ? 2 : 1); i++) {
-          const e = b.child && !i ? R.lead(0.9, 12, L) : p, q = two ? (i ? { x: p.x, z: p.z } : b.child ? e : R.lead(0.85, 5, L)) : R.near(e.x, e.z, 0.6, 1.8, L), T = (two ? 0.8 : 0.95) + i * 0.15;
+          const e = i ? p : R.lead(0.9, 12, L), q = two ? { x: e.x, z: e.z } : R.near(e.x, e.z, 0.6, 1.8, L), T = (two ? 0.8 : 0.95) + i * 0.15;
           this.lobs.push({ kind: two ? 'nano' : 'flea', x0: h.x, z0: h.z, y0: h.y, x1: q.x, z1: q.z, x: h.x, z: h.z, y: h.y, t: 0, T, layer: ly, spin: rand(0, 6), dmg: dmg('bite') });
           G.combat.mark(q.x, q.z, (two ? 3 : 2.25) * this.E(), T, 0, ly, false); // unseen: it only times Purr's Reflex dodge
         }
@@ -139,7 +139,7 @@ export class Arsenal {
         if (two) { // Bomb Drone: held up while its rotors spin up, then it lifts off after him
           this.drones.push({ by: b, x: h.x, z: h.z, y: h.y + 0.2, layer: ly, phase: 'up', t: 0, drops: 0, max: GNAW.drone.drops + this.N(), dropT: 0, hp: GNAW.hp.drone, maxHp: GNAW.hp.drone, yaw: b.yaw, spin: 0, isGear: true, gk: 'drone', radius: 0.45, dmg: dmg('bang'), dive: dmg('dive'), lost: 0 });
           G.S.whoosh();
-        } else { const q = b.child ? R.lead(0.75, 9, L) : R.lead(0.6, 4, L); this.throwString(h, q.x, q.z, ly, dmg('bang'), false); } // Rat-a-Tat: lit and thrown across his path
+        } else { const q = R.lead(0.75, 9, L); this.throwString(h, q.x, q.z, ly, dmg('bang'), false); } // Rat-a-Tat: lit and thrown across his path
         R.recover(b, 0.45, 1);
         return;
       }
@@ -175,7 +175,7 @@ export class Arsenal {
         face(p.x, p.z, 8);
         if (a.t < a.T) return;
         let q;
-        if (two) { q = R.lead(1.6, b.child ? 12 : 6, L); if (dist2(q.x, q.z, p.x, p.z) < 2) q = R.lead(2.4, 8, L); }
+        if (two) { q = R.lead(1.6, 12, L); if (dist2(q.x, q.z, p.x, p.z) < 2) q = R.lead(2.4, 8, L); }
         else { const f = rand(0.55, 0.85), lat = rand(-1.6, 1.6), dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz) || 1; q = { x: b.x + dx * f - (dz / d) * lat, z: b.z + dz * f + (dx / d) * lat }; }
         if (!L.free(q.x, q.z, a.k === 'grease' ? 0.9 : 0.45)) q = R.near(q.x, q.z, 0.5, 2.2, L);
         this.addTrap(a.k, a.tr, b, q.x, q.z, ly);
@@ -184,6 +184,8 @@ export class Arsenal {
       }
     }
   }
+  // what weapon k of Royal b does to Purr
+  pain(b, k) { return this.G.royals.dmg(b, (b.child ? GNAW.dmg : GNAW.big)[k] * this.D()); }
   shoot(kind, h, a, speed, dmg, layer, range) {
     this.shots.push({ kind, x: h.x, z: h.z, y: h.y * 0.85, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, a, life: range / speed, dmg, layer, spin: rand(0, 6), warned: false });
   }
@@ -199,10 +201,10 @@ export class Arsenal {
   addTrap(k, tr, by, x, z, layer) {
     const G = this.G, p = G.purr, kind = tr > 1 ? (k === 'net' ? 'sensor' : 'gfire') : k, h = this.hand(by), live = this.traps.filter((t) => t.layer === layer && !t.sprung && !t.dead);
     if (live.length >= GNAW.traps) live[0].dead = true;
-    const E = this.E(), D = this.D(), t = { kind, x, z, x0: h.x, z0: h.z, y0: h.y, fly: 0.45, arm: 0.7, life: GNAW.life, layer, by, ry: rand(0, 6.28), R: kind === 'net' ? 0.95 : 2 * E, spread: 0, E, slide: 1.2 * E };
-    if (kind === 'net') Object.assign(t, { dmg: G.royals.dmg(by, GNAW.dmg.net * D), hp: GNAW.hp.net, maxHp: GNAW.hp.net, isGear: true, gk: 'net', radius: 0.4 });
-    if (kind === 'sensor') Object.assign(t, { ry: Math.atan2(p.x - x, p.z - z), R: 3, dmg: G.royals.dmg(by, GNAW.dmg.sensor * D), shots: 2 + (this.lv() > 2), rearm: 0, blink: 0, hp: GNAW.hp.sensor, maxHp: GNAW.hp.sensor, isGear: true, gk: 'sensor', sensor: true, radius: 0.3 });
-    if (kind === 'gfire') t.fire = G.royals.dmg(by, GNAW.dmg.fire * D);
+    const E = this.E(), t = { kind, x, z, x0: h.x, z0: h.z, y0: h.y, fly: 0.45, arm: 0.7, life: GNAW.life, layer, by, ry: rand(0, 6.28), R: kind === 'net' ? 0.95 : 2 * E, spread: 0, E, slide: 1.2 * E };
+    if (kind === 'net') Object.assign(t, { dmg: this.pain(by, 'net'), hp: GNAW.hp.net, maxHp: GNAW.hp.net, isGear: true, gk: 'net', radius: 0.4 });
+    if (kind === 'sensor') Object.assign(t, { ry: Math.atan2(p.x - x, p.z - z), R: 3, dmg: this.pain(by, 'sensor'), shots: 2 + (this.lv() > 2), rearm: 0, blink: 0, hp: GNAW.hp.sensor, maxHp: GNAW.hp.sensor, isGear: true, gk: 'sensor', sensor: true, radius: 0.3 });
+    if (kind === 'gfire') t.fire = this.pain(by, 'fire');
     this.traps.push(t);
     G.S.whoosh();
   }

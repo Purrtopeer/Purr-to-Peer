@@ -293,7 +293,7 @@ const VS = /* glsl */`uniform vec4 uBo[4]; attribute vec4 aRig, iP, iA, iB, iC, 
 mat3 rX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
 mat3 rZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
 vec3 pose(vec3 p, inout vec3 n) {
-  float bo = step(900., iP.x), g = aRig.x, ph = iP.x * (1. - bo), sw = max(iP.y, 0.), cr = clamp(-iP.y, 0., 1.), dr = clamp(-iP.y - 1., 0., 1.), kn = cr * clamp(1.24 - 2. * (.91 * length(instanceMatrix[1].xyz) + instanceMatrix[3].y), 0., .35), si = iP.z, sd = mod(g, 2.) < .5 ? 1. : -1., lp = ph + (sd < 0. ? 3.1416 : 0.), tw = 1., s = aRig.w, b = iP.w < .5 ? iP.w : 0., W = iA.w;
+  float bo = step(900., iP.x), g = aRig.x, ph = iP.x * (1. - bo), sw = max(iP.y, 0.), cr = clamp(-iP.y, 0., 1.), dr = clamp(-iP.y - 1., 0., 1.), kn = cr * clamp(1.24 - 2. * (.91 * length(instanceMatrix[1].xyz) + instanceMatrix[3].y), 0., .35), si = iP.z, sd = mod(g, 2.) < .5 ? 1. : -1., lp = (sd < 0. ? 3.1416 : 0.) - ph, tw = 1., s = aRig.w, b = iP.w < .5 ? iP.w : 0., W = iA.w;
   mat3 M; vec3 o; vec4 J = sd > 0. ? uBo[0] : uBo[2], A = sd > 0. ? uBo[1] : uBo[3];
   float ca = step(si, -.5); si = mix(si, -1. - si, ca); // (v51) sitting below -1: carrying something in both arms, and crouching by the rest
   vO = p; vR = vec3(aU, step(2.5, s) * step(s, 3.5) * (s - 2.), iC.w); vSk = iA.rgb; vC = iC.rgb; vD = g > .5 && g < 1.5 ? iB.rgb : iD.rgb;
@@ -315,14 +315,14 @@ vec3 pose(vec3 p, inout vec3 n) {
     if (dr > 0.) { p.x -= sd * sw * clamp((1.105 - vO.y) / .34, 0., 1.); sw = 0.; }
     p.x += sd * b * (.065 + .06 * smoothstep(1.4, 1.1, vO.y));
   } else {
-    o = vec3(sd * .093, .49, .015); M = rX(mix(sw * (.05 + .85 * pow(max(0., cos(lp + .4)), 2.)), 1.55 + kn - cr * acos(clamp((1.286 * instanceMatrix[3].y - .265) / length(instanceMatrix[1].xyz) + 1.157, .3, 1.)), si)); if (bo > .5) M = rX(J.z); p = mix(p, o + M * (p - o), aRig.z); n = mix(n, M * n, aRig.z);
+    o = vec3(sd * .093, .49, .015); M = rX(mix(sw * (.05 + .85 * pow(max(0., cos(lp - .4)), 2.)), 1.55 + kn - cr * acos(clamp((1.286 * instanceMatrix[3].y - .265) / length(instanceMatrix[1].xyz) + 1.157, .3, 1.)), si)); if (bo > .5) M = rX(J.z); p = mix(p, o + M * (p - o), aRig.z); n = mix(n, M * n, aRig.z);
     o = vec3(sd * .09, .91, 0.); M = rX(mix(.42 * sw * sin(lp), -1.5 - kn, si)); if (bo > .5) M = rZ(J.y) * rX(J.x); p = mix(p, o + M * (p - o), aRig.y); n = mix(n, M * n, aRig.y);
     tw = 0.; p.x += sd * b * .06;
   }
   if (g < .5) tw = aRig.y;
   if (bo > .5 && g > .5 && g < 1.5) { float w = smoothstep(1.4, 1.54, vO.y), c = cos(uBo[1].w * w), e = sin(uBo[1].w * w); M = mat3(c, 0., -e, 0., 1., 0., e, 0., c) * rX(uBo[0].w * w); o = vec3(0., 1.46, -.02); p = o + M * (p - o); n = M * n; }
   if (g < 1.5 || g > 3.5) { M = rX(-.2 * cr + bo * uBo[2].w * (g < .5 ? smoothstep(.9, 1.2, vO.y) : 1.)); p = vec3(0., .91, 0.) + M * (p - vec3(0., .91, 0.)); n = M * n; }
-  float a = -.08 * sw * sin(ph) * tw, c = cos(a), e = sin(a);
+  float a = .08 * sw * sin(ph) * tw, c = cos(a), e = sin(a);
   M = mat3(c, 0., -e, 0., 1., 0., e, 0., c); p = M * p; n = M * n;
   p.y += .018 * sw * cos(2. * ph);
   vBase = s < .5 ? iA.rgb : s < 1.5 ? iB.rgb : s < 2.5 || (s < 3.5 && vO.y > ${__XMAS__ ? '.896' : '.961'} && (s < 3.1 || vO.y < 1.1)) ? iC.rgb : s < 3.5 && vO.y < 1.1 ? iD.rgb : s < 5.5 ? iE.rgb : s < 7.5 ? mix(iE.rgb, vec3(.12, .11, .1), .6) : s < 8.5 ? mix(vec3(.07, .045, .03), vec3(.8, .8, .78), iD.w) : s < 9.5 ? iA.rgb : mix(vec3(.05), vec3(.55, .52, .47), iD.w);

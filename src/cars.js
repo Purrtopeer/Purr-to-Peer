@@ -105,7 +105,7 @@ export function paintMat(well, o = {}) {
     sh.uniforms.uWell = { value: new Vector4(...well) }; sh.uniforms.uBay = m.bay;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp; uniform vec4 uWell; uniform float uBay;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (abs(vBp.x) > 0.6 && length(vec2(vBp.y - uWell.z, min(abs(vBp.z - uWell.x), abs(vBp.z - uWell.y)))) < uWell.w || vBp.z < -2.6 && abs(vBp.x) < uBay && abs(vBp.y - 1.34) < 0.9) discard;\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.045, 0.047, 0.052);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (abs(vBp.x) > 0.6 && length(vec2(vBp.y - uWell.z, min(abs(vBp.z - uWell.x), abs(vBp.z - uWell.y)))) < uWell.w || vBp.z < -2.6 && abs(vBp.x) < uBay && abs(vBp.y - 1.26) < 0.82) discard;\nif (!gl_FrontFacing) diffuseColor.rgb = vec3(0.045, 0.047, 0.052);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (!gl_FrontFacing) roughnessFactor = 0.9;')
       // (v51: the clearcoat line is in a chunk that three.js puts in after this, so the chunk goes in here with the line changed)
       .replace('#include <lights_physical_fragment>', ShaderChunk.lights_physical_fragment.replace(/material\.clearcoat *= *clearcoat;/, __XMAS__ ? 'material.clearcoat = gl_FrontFacing ? clearcoat * (1.0 - cSn) : 0.0;' : 'material.clearcoat = gl_FrontFacing ? clearcoat : 0.0;'));
@@ -151,6 +151,7 @@ export function wheels(g, [r, w, rim, x, zf, zr, b, yb], loose) {
   for (const s of [-1, 1]) for (const z of [zf, zr]) {
     if (!loose) tyre(g, s * x, r, z, s, r, w, rim);
     const a = x - w / 2 - (loose && z > 0 ? r * 0.55 : 0.005), n = g.vc, arch = (p, c, m) => g.lathe(p, c, { y: r, z, rz: -s * P / 2, m }, 18, (s > 0 ? P : 0) - e, P + 2 * e);
+    if (loose && z < 0) arch([[0, a - 0.01], [R + 0.03, a - 0.01], [R + 0.03, b - 0.03]], 0x15181c, T.plain); // (v80) the wheel arch as one sees it inside Purr's van
     arch([[R - 0.004, b - 0.004], [R, a], [0, a]], 0x0a0b0c, T.plain).dry(n);
     arch([[R + 0.055, b - 0.035], [R + 0.045, b + 0.004], [R + 0.025, b + 0.016], [R + 0.004, b + 0.012], [R - 0.004, b - 0.004]], 0x17191c, T.plastic);
   }

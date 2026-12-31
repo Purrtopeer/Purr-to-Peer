@@ -41,7 +41,7 @@ export class Royals {
     this.kids = KIDS.map((o, i) => {
       const m = makeRoyal('c' + (i + 1), o.col, G.R.small), codes = kidCodes(i + 1);
       m.root.visible = false; m.root.scale.setScalar(o.size); G.R.sewer.add(m.root);
-      return (this.bosses['c' + (i + 1)] = { kind: o.kind, child: i + 1, codes, col: o.col, isBoss: true, B: { ...BOSSES[o.kind], name: line(codes.name) || o.name, hp: KID.hp }, m, layer: 'sewer', radius: 0.85, x: 0, z: 0, yaw: 0, state: 'away', hpFrac: 1, hp: 1, maxHp: 1, dead: false, score: 0 });
+      return (this.bosses['c' + (i + 1)] = { kind: o.kind, child: i + 1, codes, col: o.col, isBoss: true, B: { ...BOSSES[o.kind], name: line(codes.name) || o.name, hp: KID.hp, rest: KID.rest }, m, layer: 'sewer', radius: 0.85, x: 0, z: 0, yaw: 0, state: 'away', hpFrac: 1, hp: 1, maxHp: 1, dead: false, score: 0 });
     });
     this.mark = new Inst(unitDisc(), fxMat({ opacity: 1, map: markTexture() }), 24, G.R.ents, { colors: true }); // either layer
     // (v51, 21 Dec) every Royal: blocked by shut gates (gates.js), a lair below (night 5, the finale) and a weapon hand
@@ -65,7 +65,7 @@ export class Royals {
       b.state = 'away'; b.dead = false; b.m.root.visible = false; b.act = null; b.hidden = false;
       this.toLayer(b, 'sewer');
       b.maxHp = this.top(b); b.hp = b.maxHp; b.hpFrac = 1; b.upNight = 0; b.hpFin = 0; b.from = null; b.incT = 0; b.met = b.hurtSaid = false; b.patrol = false; b.route = null;
-      b.lairOn = b.heal = b.hurtUp = false; b.hitAt = 0; // (v51) at its lair below / on its way down to heal; when it was last hit; (21 Dec) went down hurt
+      b.lairOn = b.heal = b.hurtUp = false; b.hitAt = b.wake = 0; // (v51) at its lair below / on its way down to heal; when it was last hit; (21 Dec) went down hurt
       b.told = {}; // (v51, 21 Dec) the King's and Queen's one-off lines already said this run
       b.flee = b.den = b.covered = b.back = false; b.ward = null; b.visit = 0; // (21 Dec) add-on 2: a hurt child on its way to the den, siblings covering it
       if (b.m.key) b.m.key.visible = true; // add-on 6: the King's and Queen's halves of the cell key
@@ -114,8 +114,8 @@ export class Royals {
     const G = this.G, p = G.purr, dP = onLayer ? dist(b.x, b.z, p.x, p.z) : 1e9;
     if (b.act) { const gun = b.act.kind === 'w_gun'; this.runAct(b, dt, dP, onLayer); b.u += ((b.act ? b.act.up || 0 : 0) - b.u) * Math.min(1, dt * 3.5); b.t -= dt; return !gun; } // (v64: it fires as it runs)
     if (dP > FLEE_REACH || G.mode !== 'play') return false;
-    if (dP < 1.6 && b.cd.bite <= 0) { b.cd.bite = 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); }
-    if (b.kind === 'queen' && dP < 2.8 && b.cd.whip <= 0) { b.cd.whip = 1.6; G.hurtPurr(this.dmg(b, 16), b.x, b.z, 'whip'); }
+    if (dP < 1.6 && b.cd.bite <= 0) { b.cd.bite = b.child ? 0.9 : 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); }
+    if (b.kind === 'queen' && dP < 2.8 && b.cd.whip <= 0) { b.cd.whip = b.child ? 1.2 : 1.6; G.hurtPurr(this.dmg(b, 16), b.x, b.z, 'whip'); }
     if (!G.arsenal.pick(b, dP, G.sight.see(b.x, b.z, p.x, p.z, b.layer))) return false;
     b.t -= dt;
     return true;
@@ -177,7 +177,7 @@ export class Royals {
     if (!n.called && n.hp < n.maxHp * 0.25 && !this.finale) {
       n.called = true;
       const k = n.key === 'north' ? 'king' : 'queen';
-      G.S.screech();
+      G.S.screech(0, 0.75);
       G.incident(n.x, n.z, 'sewer', 'boss');
       // only a Royal still in its den answers (one already out, below or in the streets, keeps on hunting)
       if (!this.bosses[k].dead && this.bosses[k].state === 'away') { this.arrive(this.bosses[k], false); G.hint(`${BOSSES[k].name} heard the nest screech. Brace yourself!`, { prio: 2, force: true }); }
@@ -188,7 +188,7 @@ export class Royals {
       G.combat.burst(n.x, 0.8, n.z, PAL.green, 16, 'sewer', 5);
       G.combat.ring(n.x, n.z, 5, PAL.green, 0.6, 'sewer');
       G.S.boom(); G.shake(0.4);
-      G.addPoints(25);
+      G.addPoints(30);
       G.toast(`${n.key === 'north' ? 'North' : 'South'} nest destroyed!`, 'good');
       G.hint(`Nest down. Fewer rats will climb the ${AVES[n.key === 'north' ? 0 : 1]} grates at night.`, { force: true });
     }
@@ -214,7 +214,7 @@ export class Royals {
       G.S.roar(); G.shake(0.6);
       G.combat.burst(b.x, 1, b.z, b.kind === 'king' ? PAL.gold : PAL.cheese, 40, b.layer, 7);
       G.toast(`${b.B.name} defeated!`, 'good');
-      G.addPoints(30);
+      G.addPoints(b.child ? 40 + 10 * b.child : 150); // (v79, the owner: Bratla 50, Arata 60, Hratu 70, Greata 80, Drat 90, the King and the Queen 150 each)
       if (this.finale && Object.values(this.bosses).every((o) => o.dead)) this.endT = 1.8;
       else if (this.n5() && Object.values(this.bosses).every((o) => o.dead)) G.startFinale(); // (v51) every one down on the last night: the night ends here, and the rescue follows
       // the survivor flies into a rage at once and takes over the fallen Royal's summons
@@ -347,7 +347,7 @@ export class Royals {
   }
   // (v51) put a Royal at its lair below at once (unseen: Purr is elsewhere), waiting there
   toLairNow(b) {
-    b.lairOn = true; b.hunt = b.patrol = b.heal = false;
+    b.lairOn = true; b.hunt = b.patrol = b.heal = b.flee = b.den = b.back = false; b.ward = null; b.visit = b.wake = 0; // (v78: one that had just been at the rats' relay went away below in the last fight, for good, and the game could not be won any more)
     if (b.layer === 'sewer' && (b.state === 'fight' || b.state === 'arrive')) return;
     this.toLayer(b, 'sewer'); this.ready(b);
     b.x = b.lair[0]; b.z = b.lair[1]; b.from = null; b.state = 'fight';
@@ -389,7 +389,7 @@ export class Royals {
   // (v51) night 5: hurt below half (or at 4 am), a Royal in the streets heads down the nearest grate to its lair to heal
   retreat(b, hurt) {
     const G = this.G;
-    this.endAct(b); b.state = 'leave'; b.t = 0; b.heal = true; b.hunt = false;
+    this.endAct(b); b.state = 'leave'; b.t = 0; b.heal = true; b.hunt = false; b.visit = 0;
     if (!hurt) return;
     G.toast(`${b.B.name} is going below to heal!`, 'bad');
     b.hurtUp = true; // (v51, 21 Dec) the Queen comes back with her brood (brood)
@@ -407,7 +407,7 @@ export class Royals {
   // ------------------------------------------------------------ update
   update(dt) {
     const G = this.G, p = G.purr, inSewer = p.layer === 'sewer', st = G.st;
-    if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.startOutro(); }
+    if (this.endT > 0 && G.mode === 'play' && (this.endT -= dt) <= 0) this.startOutro(); // (v78: not in the very frame in which Purr falls; it would never have come)
     // (v51) every night the King's children come up the grates to hunt Purr and lead the Gnawers: night n brings
     // children 1 to n (nights 1 to 4), each at its own time; the last night is night5(): the King and Queen come up
     // too, with every child still alive
@@ -459,7 +459,7 @@ export class Royals {
         }
       }
     }
-    for (const b of Object.values(this.bosses)) this.updateBoss(b, dt, p.layer === b.layer);
+    for (const b of Object.values(this.bosses)) { if (this.finale && !b.dead && b.state === 'away') this.toLairNow(b); this.updateBoss(b, dt, p.layer === b.layer); } // (v78: whoever is alive in the last fight is at its lair, whatever came before)
     void inSewer;
   }
 
@@ -524,7 +524,7 @@ export class Royals {
     }
     // (v51, 21 Dec) night 5: hurt below half in the streets, it goes below to heal; at its lair it heals, Purr not on it
     if (b.layer === 'surface' && b.hpFrac < 0.5 && this.n5() && (!b.act || b.act.kind === 'recover')) { this.retreat(b, true); return; }
-    if (b.lairOn && b.layer === 'sewer' && b.hp < b.maxHp && G.time - b.hitAt > 4 && !(onLayer && dist(b.x, b.z, p.x, p.z) < 12)) {
+    if (b.lairOn && b.layer === 'sewer' && b.hp < b.maxHp && G.time - b.hitAt > 4 && !(onLayer && (b.wake > 0 || dist(b.x, b.z, p.x, p.z) < 12))) {
       b.hp = Math.min(b.maxHp, b.hp + b.maxHp * NIGHT5.heal * dt); b.hpFrac = b.hp / b.maxHp;
       if (Math.random() < dt * 3) G.combat.burst(b.x + rand(-0.5, 0.5), rand(0.4, 1.4), b.z + rand(-0.5, 0.5), 0x7dff9a, 1, 'sewer', 0.8);
     }
@@ -539,9 +539,14 @@ export class Royals {
     const ph = b.enraged ? 3 : b.hpFrac > 0.6 ? 1 : b.hpFrac > 0.3 ? 2 : 3;
     if (ph > b.phase && (!b.act || b.act.kind === 'recover')) { b.phase = ph; this.phaseUp(b); }
     if (b.visit > 0 && this.visiting(b, dt, onLayer)) return;
-    const dP = onLayer ? dist(b.x, b.z, p.x, p.z) : 1e9, off = b.lairOn && !b.hunt && (dP > 24 || (dP > 10 && sectionAt(p.x, p.z) !== sectionAt(b.x, b.z))); // (off: it waits at its lair, he is far off)
+    const dP = onLayer ? dist(b.x, b.z, p.x, p.z) : 1e9, here = sectionAt(b.x, b.z), there = sectionAt(p.x, p.z), trap = onLayer && G.gates.trap;
+    b.bar = trap && (trap.s === here) !== (trap.s === there); // (v81) shut gates between them: it stops at the bars and shoots, but doesn't leap through them
+    // (v81, the owner: "when i am in their sight, proximity, around 20m … they should charge already and attack") At its lair it goes for him as soon as it sees him within 22 m
+    // (not through shut gates) or he hits it from anywhere, and gives up after 6 s without either. Before, it stood there and let itself be shot from the next part of the sewers
+    if (b.lairOn && !b.hunt) b.wake = dP < 40 && (G.time - b.hitAt < 0.2 || (dP < 22 && !b.bar && G.sight.see(b.x, b.z, p.x, p.z, b.layer))) ? 6 : (b.wake || 0) - dt;
+    const off = b.lairOn && !b.hunt && !(b.wake > 0) && (dP > 24 || (dP > 10 && there !== here)); // (off: it waits at its lair, he is far off)
     if (b.hop) this.hopStep(b, dt);
-    else if (b.act) { this.runAct(b, dt, dP, onLayer); if (b.child && onLayer && b.act && b.act.kind === 'w_gun') { if (b.kind === 'queen' || dP < 9) this.circle(b, dP, dt); else this.walk(b, p.x, p.z, dt, 1, 6); } } // (v64: a child runs while it fires)
+    else if (b.act) { this.runAct(b, dt, dP, onLayer); if (onLayer && b.act && /^w_[^s]/.test(b.act.kind)) { if (b.kind === 'queen' || dP < 9) this.circle(b, dP, dt); else this.walk(b, p.x, p.z, dt, 1, 6); } } // (v64: a child runs while it fires; v77: all of them, and while they throw something too)
     else if (onLayer && !b.met && !off) { // (v62) the first time: it comes up to him without a blow, and rears up before him (a fence between them: after a moment all the same)
       const see = G.sight.see(b.x, b.z, p.x, p.z, b.layer, false); b.nw = dP < 10 ? (b.nw || 0) + dt : 0;
       if (dP < 10 && (see ? dP < 8 || b.nw > 1 : b.nw > 2.5)) this.meet(b);
@@ -550,7 +555,7 @@ export class Royals {
     else if (b.patrol && !b.hunt && !this.finale && dP > 30) this.backToPatrol(b); // he got far away below
     else if (off) this.toLair(b, dt); // (v51) he is far off: back to its lair
     else {
-      if (dP < (b.m.quad && !b.child ? 1.85 : 1.6) && b.cd.bite <= 0) { b.cd.bite = 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); } // (v70: the Queen's head is that far out before her)
+      if (dP < (b.m.quad && !b.child ? 1.85 : 1.6) && b.cd.bite <= 0) { b.cd.bite = b.child ? 0.9 : 1.2; G.hurtPurr(this.dmg(b, b.B.dmg * 0.8), b.x, b.z, 'bite'); } // (v70: the Queen's head is that far out before her)
       const busy = b.kind === 'king' ? this.kingChoose(b, dP, dt) : this.queenChoose(b, dP);
       if (!busy) {
         if (b.kind === 'queen') this.circle(b, dP, dt);
@@ -581,10 +586,10 @@ export class Royals {
   // ------------------------------------------------------------ attacks
   // Warnings last longer on Rookie and less on Hard; cooldowns shorten with each phase.
   W() { return this.G.D.warn || 1; }
-  mul(b) { return [1, 0.85, 0.7][b.phase - 1] * (this.G.D.bcd || 1) * (b.child ? KID.rest : 1); }
+  mul(b) { return [1, 0.85, 0.7][b.phase - 1] * (this.G.D.bcd || 1) * b.B.rest; }
   // (v62, the owner) full health: the King, the Queen, Greata and Drat grow with what the rats have stolen; the children's speed
-  top(b) { const o = TUNE.loot; return b.B.hp * this.G.D.boss * (1 + (!b.child ? o.royal : b.child > 3 ? o.kid : 0) * (this.G.st ? this.G.might : 0)); }
-  sp(b) { return b.child ? this.G.D.kid : b.B.speed; }
+  top(b) { const o = TUNE.loot; return b.B.hp * (b.child ? this.G.D.boss : this.G.D.royal) * (1 + (!b.child ? o.royal : b.child > 3 ? o.kid : 0) * (this.G.st ? this.G.might : 0)); }
+  sp(b) { return this.G.D.kid * (b.child ? 1 : b.B.speed); }
   dmg(b, d) { return d * (b.dmgMul || 1) * TUNE.royal.dmg; }
   startAct(b, kind, T, o = {}) { b.act = { kind, t: 0, T, step: 'wind', ...o }; return true; }
   endAct(b) {
@@ -592,14 +597,14 @@ export class Royals {
     const a = b.act, r = this.bodyR(b); if (a && a.step === 'air' && !b.dead && !this.L(b).free(b.x, b.z, r) && !this.L(b).unstick(b, r)) { b.x = a.x0; b.z = a.z0; }
     b.act = null; b.hidden = false;
   }
-  recover(b, T, up = 0) { this.endAct(b); this.startAct(b, 'recover', T * (b.child ? KID.rest : 1), { up }); }
+  recover(b, T, up = 0) { this.endAct(b); this.startAct(b, 'recover', T * b.B.rest, { up }); }
   // Where Purr will be in t seconds (kept out of the walls). `L` is the layer the Royal is on.
   lead(t, max = 5, L = this.G.sew) {
     const p = this.G.purr, x = p.x + clamp(p.vx * t, -max, max), z = p.z + clamp(p.vz * t, -max, max);
     return L.free(x, z, 0.3) ? { x, z } : { x: p.x, z: p.z };
   }
   // (v62, the owner) The children aim better: every other time at the spot where he will really be when it lands (T seconds on), else at where he is
-  aim(b, t, max, L, T) { return !b.child ? this.lead(t, max, L) : Math.random() < 0.7 ? this.lead(T, 12, L) : { x: this.G.purr.x, z: this.G.purr.z }; }
+  aim(b, T, L) { return Math.random() < 0.7 ? this.lead(T, 12, L) : { x: this.G.purr.x, z: this.G.purr.z }; }
   // ... and where something at v m/s from (x, z), let go in t0 seconds, meets him if he keeps going
   meetAt(x, z, v, L, t0 = 0) {
     const p = this.G.purr; let t = t0 + dist(x, z, p.x, p.z) / v;
@@ -640,19 +645,19 @@ export class Royals {
     const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), front = (p.x - b.x) * fx + (p.z - b.z) * fz;
     const behind = dP < 3.6 && front < -0.35 * dP;
     b.behindT = behind ? b.behindT + dt : Math.max(0, b.behindT - dt * 2);
-    if (b.behindT > 1.5 && b.cd.sweep <= 0) { b.behindT = 0; b.cd.sweep = 3; G.S.growl(); G.combat.mark(b.x, b.z, 3.5, 0.35 * W, 0, ly, false); return this.startAct(b, 'sweep', 0.35 * W, { danger: true }); }
+    if (b.behindT > 1.5 && b.cd.sweep <= 0) { b.behindT = 0; b.cd.sweep = b.child ? 2.2 : 3; G.S.growl(); G.combat.mark(b.x, b.z, 3.5, 0.35 * W, 0, ly, false); return this.startAct(b, 'sweep', 0.35 * W, { danger: true }); }
     if (dP < 2.4 && front > 0.35 * dP && b.cd.grab <= 0) { b.cd.grab = 7 * mul; G.S.growl(); return this.startAct(b, 'grab', 0.42 * W, { up: 0.5, danger: true }); }
     if (G.arsenal.pick(b, dP, see)) return true; // (v51, 21 Dec) the Gnawer arsenal
-    if (dP < 5 && b.cd.slam <= 0) {
+    if (dP < 4.6 && see && b.cd.slam <= 0) { // (v77: only when it sees him: it stood behind a fence and beat the ground)
       b.cd.slam = 4.6 * mul;
       const r = b.phase >= 2 ? 5.2 : 4.5;
       G.combat.mark(b.x, b.z, r, 0.95 * W, 0, ly, false); G.S.growl();
       return this.startAct(b, 'slam', 0.95 * W, { r, up: 1, danger: true });
     }
-    if (b.phase >= 3 && b.cd.quake <= 0 && dP < 13) { b.cd.quake = 9 * mul; G.S.growl(); G.combat.mark(b.x, b.z, 2.2, 0.75 * W, 0, ly, false); return this.startAct(b, 'quake', 0.75 * W, { n: 3, up: 1, danger: true }); }
-    if (b.cd.leap <= 0 && dP > 6 && dP < 15 && see) { b.cd.leap = 8.5 * mul; G.S.growl(); return this.startAct(b, 'leap', 0.55 * W, { danger: true }); }
+    if (b.phase >= 3 && b.cd.quake <= 0 && dP < 13 && see) { b.cd.quake = 9 * mul; G.S.growl(); G.combat.mark(b.x, b.z, 2.2, 0.75 * W, 0, ly, false); return this.startAct(b, 'quake', 0.75 * W, { n: 3, up: 1, danger: true }); }
+    if (b.cd.leap <= 0 && dP > 6 && dP < 15 && see && !b.bar) { b.cd.leap = 8.5 * mul; G.S.growl(); return this.startAct(b, 'leap', 0.55 * W, { danger: true }); }
     if (b.phase >= 2 && b.cd.hurl <= 0 && dP > 5 && dP < 18 && see) { b.cd.hurl = 7 * mul; G.S.growl(); return this.startAct(b, 'hurl', 0.65 * W, { up: 1 }); }
-    if (b.cd.charge <= 0 && dP > 4.5 && dP < 24 && see) { b.cd.charge = 4.5 * mul; return this.windCharge(b, G.D.combo ? b.phase : 1, 0.45 * W); }
+    if (b.cd.charge <= 0 && dP > 4.5 && dP < 24 && this.clear(b, p.x, p.z)) { b.cd.charge = 4.5 * mul; return this.windCharge(b, G.D.combo ? b.phase : 1, 0.45 * W); }
     if (b.cd.summon <= 0) this.summon(b);
     return false;
   }
@@ -660,27 +665,27 @@ export class Royals {
     const G = this.G, p = G.purr;
     const d = dist(b.x, b.z, p.x, p.z) || 1;
     G.S.growl();
-    return this.startAct(b, 'charge', T, { n, ax: (p.x - b.x) / d, az: (p.z - b.z) / d, danger: true, fore: b.child && Math.random() < 0.75 });
+    return this.startAct(b, 'charge', T, { n, ax: (p.x - b.x) / d, az: (p.z - b.z) / d, danger: true, fore: Math.random() < 0.75 });
   }
 
   // The Queen, a skirmisher and caster: circles Purr, leads her volleys, rains acid, pounces, sprays and burrows.
   queenChoose(b, dP) {
     const G = this.G, p = G.purr, W = this.W(), mul = this.mul(b), ly = b.layer;
     const see = G.sight.see(b.x, b.z, p.x, p.z, ly);
-    if (dP < 2.8 && b.cd.whip <= 0) { b.cd.whip = 1.6; G.hurtPurr(this.dmg(b, 16), b.x, b.z, 'whip'); }
+    if (dP < 2.8 && b.cd.whip <= 0) { b.cd.whip = b.child ? 1.2 : 1.6; G.hurtPurr(this.dmg(b, 16), b.x, b.z, 'whip'); }
     if (G.arsenal.pick(b, dP, see)) return true; // (v51, 21 Dec) the Gnawer arsenal
     // (v21) a screech that rattles Purr (he slows for a moment), and a zig-zag dash that ends in a claw
-    if (b.phase >= 2 && b.cd.screech <= 0 && dP < 10.5) { b.cd.screech = 12 * mul; G.S.hiss(); return this.startAct(b, 'screech', 0.55 * W, { up: 1, danger: true }); }
-    if (b.cd.dash <= 0 && dP > 3.2 && dP < 10 && see) { b.cd.dash = 6.5 * mul; G.S.hiss(); return this.startAct(b, 'dash', 0.28 * W, { danger: true }); }
+    if (b.phase >= 2 && b.cd.screech <= 0 && dP < 10.5 && see) { b.cd.screech = 12 * mul; G.S.hiss(0.75); return this.startAct(b, 'screech', 0.55 * W, { up: 1, danger: true }); }
+    if (b.cd.dash <= 0 && dP > 3.2 && dP < 10 && see) { b.cd.dash = 6.5 * mul; G.S.hiss(0.75); return this.startAct(b, 'dash', 0.28 * W, { danger: true }); }
     if (b.phase >= 3 && b.cd.spray <= 0 && dP < 6.5 && see) {
       b.cd.spray = 8 * mul;
       const a0 = Math.atan2(p.x - b.x, p.z - b.z), T = 0.5 * W;
-      G.S.hiss();
+      G.S.hiss(0.75);
       return this.startAct(b, 'spray', T, { a0, dir: Math.random() < 0.5 ? 1 : -1, up: 1, danger: true, tick: 0 });
     }
     if (b.phase >= 3 && b.cd.burrow <= 0 && dP > 4) { b.cd.burrow = 12 * mul; G.S.rumble(); G.combat.burst(b.x, 0.3, b.z, 0x6b5a45, 16, ly, 4); return this.startAct(b, 'burrow', 0.5, { danger: true }); }
-    if (b.phase >= 2 && b.cd.pounce <= 0 && dP > 4 && dP < 14 && see) { b.cd.pounce = 7 * mul; return this.startAct(b, 'pounce', 0.3 * W, { danger: true }); }
-    if (b.phase >= 2 && b.cd.rain <= 0 && dP < 16) { b.cd.rain = 9 * mul; G.S.screech(); return this.startAct(b, 'rain', 0.6 * W, { up: 1 }); }
+    if (b.phase >= 2 && b.cd.pounce <= 0 && dP > 4 && dP < 14 && see && !b.bar) { b.cd.pounce = 7 * mul; return this.startAct(b, 'pounce', 0.3 * W, { danger: true }); }
+    if (b.phase >= 2 && b.cd.rain <= 0 && dP < 16) { b.cd.rain = 9 * mul; G.S.screech(0, 0.75); return this.startAct(b, 'rain', 0.6 * W, { up: 1 }); }
     if (b.cd.volley <= 0 && dP < 16 && see) { b.cd.volley = 3.6 * mul; return this.startAct(b, 'volley', 0.5 * W, { up: 1 }); }
     if (b.cd.summon <= 0) this.summon(b);
     return false;
@@ -688,11 +693,14 @@ export class Royals {
   // Circle Purr at 6-9 m instead of walking straight at him; turn the other way now and then, or when cornered.
   circle(b, dP, dt) {
     const G = this.G, p = G.purr;
-    if (dP > 12 || !G.sight.see(b.x, b.z, p.x, p.z, b.layer)) { this.walk(b, p.x, p.z, dt, 1, 4.5); return; }
+    const see = this.clear(b, p.x, p.z); if (dP > 12 || !see) { this.walk(b, p.x, p.z, dt, 1, see ? 4.5 : 1.3); return; }
     b.orbitT -= dt;
     const R = dP < 5 ? 8.5 : 7.5, ang = Math.atan2(b.x - p.x, b.z - p.z) + b.orbit * 0.75;
     let tx = p.x + Math.sin(ang) * R, tz = p.z + Math.cos(ang) * R;
-    if (b.orbitT <= 0 || !this.L(b).free(tx, tz, 0.7)) { b.orbit = -b.orbit; b.orbitT = rand(4, 7); tx = p.x + Math.sin(ang - b.orbit * 1.5) * R; tz = p.z + Math.cos(ang - b.orbit * 1.5) * R; }
+    if (b.orbitT <= 0 || !this.clear(b, tx, tz)) {
+      b.orbit = -b.orbit; b.orbitT = rand(4, 7); tx = p.x + Math.sin(ang + b.orbit * 1.5) * R; tz = p.z + Math.cos(ang + b.orbit * 1.5) * R;
+      if (!this.clear(b, tx, tz)) { this.walk(b, p.x, p.z, dt, 1, 3); return; } // (v77) no way round to either side (it stood behind a gate): straight at him
+    }
     const x0 = b.x, z0 = b.z;
     this.walk(b, tx, tz, dt, 1.05, 0.3, true);
     if (hyp(b.x - x0, b.z - z0) < dt * 0.5) b.orbitT = 0; // stuck against a wall: swap direction
@@ -721,7 +729,7 @@ export class Royals {
         return;
       case 'charge': {
         if (a.step === 'wind') {
-          if (a.t < a.T * (b.child ? 0.8 : 0.55)) { const q = a.fore ? this.meetAt(b.x, b.z, 16, L, a.T - a.t) : p, d = dist(b.x, b.z, q.x, q.z) || 1; a.ax = (q.x - b.x) / d; a.az = (q.z - b.z) / d; } // then the aim locks (v62: a child's later, and every other time it cuts him off)
+          if (a.t < a.T * 0.8) { const q = a.fore ? this.meetAt(b.x, b.z, 16, L, a.T - a.t) : p, d = dist(b.x, b.z, q.x, q.z) || 1; a.ax = (q.x - b.x) / d; a.az = (q.z - b.z) / d; } // then the aim locks (v62: a child's later, and every other time it cuts him off)
           face(b.x + a.ax, b.z + a.az, 14);
           const reach = 16 * 1.3, w = G.sight.hit(b.x, b.z, b.x + a.ax * reach, b.z + a.az * reach, ly);
           const len = w >= 0 ? Math.max(1, w) : reach;
@@ -742,12 +750,13 @@ export class Royals {
           if (G.hurtPurr(this.dmg(b, b.B.dmg * 1.25), b.x - a.ax * 2, b.z - a.az * 2, 'charge')) { p.vx += a.ax * 7; p.vz += a.az * 7; }
           this.recover(b, 0.55); return;
         }
-        if (moved < sp * dt * 0.45) { // slammed into a wall: dazed, and he takes extra damage meanwhile
+        if (moved < sp * dt * 0.45) { // slammed into a wall: dazed, and he takes extra damage meanwhile (v77: a fence it clears in its run, and a child is up again sooner)
+          if (ly === 'surface' && this.tryHop(b, a.ax, a.az)) return;
           G.combat.burst(b.x + a.ax * 0.9, 1.2, b.z + a.az * 0.9, 0x8a6a52, 22, ly, 5);
           G.combat.burst(b.x + a.ax * 0.9, 2.2, b.z + a.az * 0.9, 0x5e544a, 10, ly, 2.5);
           G.combat.ring(b.x, b.z, 3, PAL.gold, 0.4, ly);
           G.S.stomp(); G.S.boom(); G.shake(0.38);
-          this.endAct(b); this.startAct(b, 'stun', 1.2 * Math.max(1, W));
+          this.endAct(b); this.startAct(b, 'stun', (b.child ? 0.4 : 1.2) * Math.max(1, W));
           return;
         }
         if (a.t >= a.T) {
@@ -763,8 +772,8 @@ export class Royals {
         if (a.step === 'wind') {
           face(p.x, p.z, 6);
           if (a.t >= a.T) {
-            const n = (b.child ? 4 : 3) + (G.D.extra || 0), aim = this.lead(0.95 * W, b.child ? 12 : 5, L);
-            for (let i = 0; i < n; i++) { const q = b.child && i === 1 ? { x: p.x, z: p.z } : i ? this.near(aim.x, aim.z, 1.2, 2.6, L) : aim; G.combat.rock(b.x, b.z, q.x, q.z, (0.95 + 0.12 * i) * W, this.dmg(b, 18), ly); }
+            const n = (b.child ? 4 : 3) + (G.D.extra || 0), aim = this.lead(0.95 * W, 12, L);
+            for (let i = 0; i < n; i++) { const q = i === 1 ? { x: p.x, z: p.z } : i ? this.near(aim.x, aim.z, 1.2, 2.6, L) : aim; G.combat.rock(b.x, b.z, q.x, q.z, (0.95 + 0.12 * i) * W, this.dmg(b, 18), ly); }
             G.S.whoosh();
             this.recover(b, 0.45, 1); b.act.thrown = true;
           }
@@ -793,14 +802,14 @@ export class Royals {
         face(p.x, p.z, 8);
         if (a.t >= a.T) {
           const n = (b.child ? 7 : 5) + G.D.combo + (b.phase >= 3 ? 1 : 0); // (v76, the owner) one more on Normal and Hard
-          for (let i = 0; i < n; i++) { const fl = 0.9 + i * 0.08, q = b.child ? (i % 2 ? p : this.lead(fl, 12, L)) : this.lead(fl, 5, L), o = i > (b.child ? 1 : 0) ? this.near(q.x, q.z, 0.4, 1.6, L) : q; G.combat.acid(b.x, b.z, o.x, o.z, ly, this.dmg(b, 14), null, fl, { quiet: true }); }
+          for (let i = 0; i < n; i++) { const fl = 0.9 + i * 0.08, q = i % 2 ? p : this.lead(fl, 12, L), o = i > 1 ? this.near(q.x, q.z, 0.4, 1.6, L) : q; G.combat.acid(b.x, b.z, o.x, o.z, ly, this.dmg(b, 14), null, fl, { quiet: true }); }
           this.recover(b, 0.25, 1);
         }
         return;
       case 'rain':
         face(p.x, p.z, 5);
         if (a.t >= a.T) {
-          const n = 8 + 2 * (G.D.extra || 0), first = this.lead(1.0 * W, b.child ? 12 : 5, L);
+          const n = 8 + 2 * (G.D.extra || 0), first = this.lead(1.0 * W, 12, L);
           for (let i = 0; i < n; i++) { const q = i ? this.near(p.x, p.z, 1.5, 5.2, L) : first; G.combat.acid(q.x, q.z, q.x, q.z, ly, this.dmg(b, 14), null, (1.0 + 0.05 * i) * W, { drop: true, pool: 4, r: 1.2 }); }
           this.recover(b, 0.5, 1);
           // finale team-up: the King charges across the acid while Purr dodges it
@@ -812,9 +821,9 @@ export class Royals {
         if (a.step === 'wind') {
           face(p.x, p.z, 12);
           if (a.t >= a.T) {
-            const q = this.aim(b, 0.15, 2, L, 0.6 * W);
+            const q = this.aim(b, 0.6 * W, L);
             a.step = 'air'; a.t = 0; a.T = 0.6 * W; a.x0 = b.x; a.z0 = b.z; a.x1 = q.x; a.z1 = q.z;
-            G.combat.mark(q.x, q.z, 3, a.T, 0, ly, false); G.S.hiss();
+            G.combat.mark(q.x, q.z, 3, a.T, 0, ly, false); G.S.hiss(0.75);
           }
           return;
         }
@@ -873,7 +882,7 @@ export class Royals {
           face(p.x, p.z, 10);
           if (Math.random() < dt * 8) G.combat.burst(b.x + rand(-0.5, 0.5), 0.1, b.z + rand(-0.5, 0.5), 0x6b5a45, 1, ly, 1.5);
           if (a.t >= a.T) {
-            const q = this.aim(b, 0.35, 3, L, 0.75), dx = q.x - b.x, dz = q.z - b.z, d = hyp(dx, dz), k = d > 15 ? 15 / d : 1;
+            const q = this.aim(b, 0.75, L), dx = q.x - b.x, dz = q.z - b.z, d = hyp(dx, dz), k = d > 15 ? 15 / d : 1;
             let x1 = b.x + dx * k, z1 = b.z + dz * k;
             if (!L.free(x1, z1, br)) { x1 = p.x; z1 = p.z; }
             a.step = 'air'; a.t = 0; a.T = 0.75; a.x0 = b.x; a.z0 = b.z; a.x1 = x1; a.z1 = z1;
@@ -955,8 +964,9 @@ export class Royals {
     const G = this.G, L = this.L(b);
     const d = dist(b.x, b.z, tx, tz);
     if (d < stopAt) return;
+    if (b.bar && G.gates.list.some((g) => g.state === 'up' && G.gates.near(g, b.x, b.z).d < 1.8)) { b.yaw += angDiff(b.yaw, Math.atan2(tx - b.x, tz - b.z)) * Math.min(1, dt * 5); return; } // (v81) at the bars: it doesn't run against them
     let dx = (tx - b.x) / d, dz = (tz - b.z) / d;
-    if (d > 4 && !direct && !G.sight.see(b.x, b.z, tx, tz, b.layer)) { // no straight way: follow the tunnels / streets
+    if (d > 1.3 && !direct && !this.clear(b, tx, tz)) { // no straight way: follow the tunnels / streets (v77: however near he is, or it stood at the wall he was behind)
       const v = G.purr.layer === b.layer && Math.abs(tx - G.purr.x) < 0.1 ? this.flowDir(b, 'purr') : null;
       if (v) { dx = v.x; dz = v.z; }
     }
@@ -971,14 +981,22 @@ export class Royals {
     if (!v || (!v.x && !v.z)) return null;
     let dx = v.x, dz = v.z;
     const v2 = L.flow(f, b.x + dx * 1.6, b.z + dz * 1.6, this.fv2 || (this.fv2 = { x: 0, z: 0 }));
-    if (v2 && (v2.x || v2.z) && L.free(b.x + dx * 1.6, b.z + dz * 1.6, 0.4)) { dx = dx * 0.5 + v2.x * 0.5; dz = dz * 0.5 + v2.z * 0.5; }
+    if (v2 && v2.x * dx + v2.z * dz > 0 && L.free(b.x + dx * 1.6, b.z + dz * 1.6, 0.4)) { dx = dx * 0.5 + v2.x * 0.5; dz = dz * 0.5 + v2.z * 0.5; } // (v79: not when it leads back, past a gap in a fence: the two cancelled each other out and it went to and fro on the spot)
     const l = hyp(dx, dz) || 1;
     return { x: dx / l, z: dz / l };
   }
   // Head for (tx, tz): straight when it can be seen, else along a shared path map (`key`: 'grate', 'relay').
+  // (v77) Nothing between it and (x, z) that it would run against: neither a house or a fence nor a parked car or a bin (v81: nor shut gates).
+  clear(b, x, z) {
+    const G = this.G, L = this.L(b), d = dist(b.x, b.z, x, z), r = this.bodyR(b) * 0.9;
+    if (!G.sight.see(b.x, b.z, x, z, b.layer)) return false;
+    const E = b.layer === 'surface' ? G.evs.road(b.x, b.z, 16, 1) : []; // (v79) nor what drives on the street: head-on with the snowplough it charged at the blade again and again, and the plough waited for it
+    for (let s = 0.6; s < Math.min(d - 0.6, 9); s += 0.5) { const u = b.x + ((x - b.x) * s) / d, v = b.z + ((z - b.z) * s) / d; if (!L.free(u, v, r, 1) || G.evs.hit(u, v, 0.6, E)) return false; }
+    return true;
+  }
   go(b, dt, key, tx, tz, sp) {
     let dx = tx - b.x, dz = tz - b.z;
-    const l = hyp(dx, dz) || 1, v = l > 3 && !this.G.sight.see(b.x, b.z, tx, tz, b.layer) ? this.flowDir(b, key) : null;
+    const l = hyp(dx, dz) || 1, v = l > 1.5 && !this.clear(b, tx, tz) ? this.flowDir(b, key) : null;
     if (v) { dx = v.x; dz = v.z; } else { dx /= l; dz /= l; }
     this.stride(b, dx, dz, sp, dt);
   }
@@ -989,11 +1007,18 @@ export class Royals {
   stride(b, dx, dz, sp, dt) {
     const L = this.L(b), r = this.bodyR(b);
     if (!L.free(b.x, b.z, r)) L.unstick(b, r); // after a charge or a burrow left it hugging a wall
-    const x0 = b.x, z0 = b.z;
-    L.move(b, dx * sp * dt, dz * sp * dt, r); this.offCar(b);
-    const moved = hyp(b.x - x0, b.z - z0);
-    b.stuckT = moved < sp * dt * 0.25 ? (b.stuckT || 0) + dt : 0;
-    if (b.layer === 'surface' && b.stuckT > 0.35 && this.tryHop(b, dx, dz)) { b.stuckT = 0; return; }
+    const x0 = b.x, z0 = b.z, s = sp * dt;
+    const go = (x, z) => { b.x = x0; b.z = z0; L.move(b, x * s, z * s, r); this.offCar(b); return hyp(b.x - x0, b.z - z0); }, step = (q) => { const c = Math.cos(q), n = Math.sin(q); return go(dx * c + dz * n, dz * c - dx * n); };
+    // (v79) before something that drives (the snowplough, which waits for it): along its front to the end it is nearer to, the other way if that is blocked; it danced there until Purr moved on
+    const o = (b.roundT = (b.roundT || 0) - dt) < 0 && b.layer === 'surface' && this.G.evs.hit(x0 + dx * 0.6, z0 + dz * 0.6, 0.6, this.G.evs.road(x0, z0, 9, 1));
+    if (o) { const e = o[3], c = Math.cos(e.yaw), n = Math.sin(e.yaw), q = o[1] * c + o[0] * n, k = q * ((x0 - e.x) * c - (z0 - e.z) * n) < 0 ? -1 : 1; if (q * q > 0.1) { b.rx = o[1] * k; b.rz = -o[0] * k; b.roundT = 0.3; } }
+    if (b.roundT > 0) { if (go(b.rx, b.rz) < s * 0.7) { b.rx *= -1; b.rz *= -1; b.roundT = 0.9; } dx = b.rx; dz = b.rz; }
+    else if (step(0) > s * 0.5) b.stuckT = Math.max(0, (b.stuckT || 0) - dt / 2); // (v79: it wears off, it isn't gone at once: before a gap too narrow for it, two steps on and three aside in turn, it never came to the hop)
+    else { // (v77) something in its way: over a fence at once, along a house's or a car's corner to the side it took last (it stood there, pressed against it)
+      b.stuckT = (b.stuckT || 0) + dt;
+      if (b.layer === 'surface' && b.stuckT > 0.1 && this.tryHop(b, dx, dz)) { b.stuckT = 0; return; }
+      for (const a of [0.7, -0.7, 1.3, -1.3, 1.9, -1.9]) if (step(a * (b.side || 1)) > s * 0.7) { if (a < 0) b.side = -(b.side || 1); break; }
+    }
     if (b.stuckT > 1) { b.stuckT = 0; if (!L.unstick(b, r + 0.15)) { const a = rand(0, 6.283); L.move(b, Math.sin(a) * 0.8, Math.cos(a) * 0.8, r); } this.offCar(b); }
     b.yaw += angDiff(b.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 5);
   }
@@ -1022,7 +1047,7 @@ export class Royals {
   }
 
   // the end of the Royals: the ending (ending.js), then the report
-  startOutro() { const G = this.G; for (const h of G.headsets) h.key ? G.st.key++ : G.st.headsets++; G.headsets.length = 0; if (G.mode === 'play') G.end.start(); } // (a headset or a half of the cell key still on the floor goes with Purr)
+  startOutro() { const G = this.G; for (const h of G.headsets) h.key ? G.st.key++ : G.st.headsets++; G.headsets.length = 0; G.end.start(); } // (a headset or a half of the cell key still on the floor goes with Purr)
 
   // ------------------------------------------------------------ render
   render() {

@@ -70,7 +70,6 @@ export function kit() {
   const w1_hairball = function() { const o = mk(0.13), k = R(0.94, 1.07); nz(o, 0, 0.08, 0, R(1000, 1350), 0.8, (t) => 0.8 * hit(0.001, 0.0085)(t)); blow(o, 0, 92 * k, 0.7, 0.03); return fin(o); };
   const v5_ray_x = function() { const D = 0.5, o = mk(D + 0.05), f = (t) => (80) + (6910) * exp(-t / (.0723)); for (const k of [1, 1 + (.0223), 2.6]) tn(o, 0, D, (t) => f(t) * k, (t) => (k === (2.6) ? 0 : 0.6) * hit(.0251, .141, D)(t), .75, [3.54, (t) => (4) * exp(-t / 0.08)]); nz(o, 0, D, 1, (t) => f(t) * 2, 2.97, (t) => (1.01) * hit(0.002, (.141) * 0.8, D)(t)); nz(o, 0, 0.05, 2, 2500, 0.8, (t) => (.198) * hit(0.0006, 0.005)(t)); return fin(o); };
   const w1_laser = () => warm_w1(v5_ray_x(), 6500, 0.12);
-  const w1_shuriken = function() { const o = mk(0.44); for (let i = 0; i < 3; i++) { const t0 = i * 0.07 + R(0, 0.01), a = [0.8, 1, 0.7][i], f = R(0.9, 1.12); nz(o, t0, 0.2, 1, cv(0, 1300 * f, 0.06, 2100 * f, 0.2, 900 * f), 0.8, (t) => a * exp(-(((t - 0.06) / 0.03) ** 2))); nz(o, t0, 0.2, 0, 600, 0.8, (t) => 0.5 * a * exp(-(((t - 0.065) / 0.03) ** 2))); ring(o, t0 + 0.055, [[R(2300, 2700), 0.14, 0.035 * a], [R(3700, 4300), 0.13, 0.04 * a], [R(5200, 6100), 0.09, 0.022 * a]]); } return fin(o); };
   const drive = (o, k) => map(o, (x) => tanh(x * k) / tanh(k));
   const v5_arc_x = function(p = {}) { const d = p.d || 0.36, o = mk(d + 0.03), n = o.length, e = new Float32Array(n); let t = 0.0005, L = []; const T = 1 / (p.r || 100); while (t < d) { const k = 1 - (p.fa ?? 0.6) * t / d; if (rnd() > (p.gap ?? 0.2)) L.push([t, R(p.lo ?? 0.4, 1) * k, (p.h || 0.0018) * R(0.6, 1.6)]); if (rnd() < (p.x ?? 0.4)) L.push([t + R(0, T), R(0.2, 1) * k, (p.h || 0.0018) * 0.5]); t += T * R(1 - (p.j ?? 0.15), 1 + (p.j ?? 0.15)); } for (const [t0, a, h] of L) for (let i = floor(t0 * SR); i < n; i++) { const u = i / SR - t0; if (u > h * 7) break; e[i] = max(e[i], a * exp(-u / h)); } const F1 = flt(1, p.f1 || 2600, p.q1 || 0.9), F2 = flt(1, p.f2 || 5800, p.q2 || 1.2), F3 = flt(2, 1200, 0.7); for (let i = 0; i < n; i++) { const x = rnd() * 2 - 1; o[i] = (F1(x, 0) * (p.a1 ?? 1) + F2(x, 0) * (p.a2 ?? 0.8) + F3(x, 0) * (p.a3 ?? 0.3)) * (e[i] + (p.bg ?? 0.05)) * min(1, (d + 0.02 - i / SR) / 0.04); } nz(o, 0, 0.05, 2, 1000, 0.7, (u) => (p.c ?? 1.2) * hit(0.0003, p.ch || 0.003)(u)); return fin(drive(o, p.dr || 1.5)); };
   const w1_zap_x = function() { const d = .4, o = v5_arc_x({ r: 100, d, j: .4, gap: .3, h: .0022, bg: .035, x: 0.85, f1: 2000, f2: 4200, a2: .5, dr: 1.5, fa: 0.6, lo: 0.2 }), g = drift(26); let t = 0; while (t < d - 0.03) { const a = rnd() ** 2; nz(o, t, 0.03, 0, 700, 0.8, (u) => (.35) * a * (1 - 0.6 * t / d) * hit(0.0006, 0.004)(u)); t += R(0.006, 0.05); } if (.1) { const h = mk(o.length / SR); tn(h, 0, d, 100, (t) => (0.6 + 0.4 * g(1 / SR)) * min(1, t / 0.004) * exp(-t / 0.2) * min(1, (d - t) / 0.05), 0.9, [1, 2.4]); fin(thru(h, 2, 320, 0.7)); add(o, h, 0, .1); } return warm_w1(o, 6500, 0.12); };
@@ -168,7 +167,7 @@ export function kit() {
       kibble: [w1_kibble, [170,1124,859], 0.0736, 0.05],
       hit: [w1_hit, [1283,276,753,594,223], 0.0542, 0.04],
       squeak: [w1_squeak, [496,787,302,690,1175], 0.0408, 0.1],
-      meow: [w1_meow, [884,593,399], 0.1963, 0.1],
+      meow: [w1_meow, [884,593,399], 0.1669, 0.1],
       hurt: [w1_hurt, [302,205,884], 0.0804, 0.08],
       hiss: [w1_hiss, [593], 0.1496, 0.06],
       squash: [w1_squash, [11,108], 0.3882, 0.08],
@@ -178,7 +177,6 @@ export function kit() {
       fishbone: [w1_fishbone, [170,117], 0.1101, 0.12],
       hairball: [w1_hairball, [170,1018,223,64], 0.0272, 0.04],
       laser: [w1_laser, [399], 0.0428, 0.1],
-      shuriken: [w1_shuriken, [11,108], 0.0653, 0.12],
       zap: [w1_zap, [1369,302], 0.143, 0.08],
       boom: [w1_boom, [1272,787,884], 0.4902, 0.2],
       bonk: [w1_bonk, [690,593,108], 0.1195, 0.08],
@@ -194,9 +192,9 @@ export function kit() {
       screech: [w1_screech, [1175], 0.2937, 0.3],
       crack: [w1_crack, [1124,1018,647,435], 0.1347, 0.05],
       buzz: [w1_buzz, [11], 0.003, 0.04, 0.13],
-      roar: [w1_roar, [593,496], 0.2633, 0.34],
-      growl: [w1_growl_b, [1272,981], 0.0635, 0.16],
-      scream: [w1_scream, [787], 0.3142, 0.42],
+      roar: [w1_roar, [593,496], 0.1975, 0.34],
+      growl: [w1_growl_b, [1272,981], 0.0476, 0.16],
+      scream: [w1_scream, [787], 0.2356, 0.42],
       stomp: [w1_stomp, [1175,108], 0.0651, 0.18],
       rumble: [w1_rumble, [11], 0.1496, 0.16, 0, 22050],
       gate: [w1_gate, [1466,205], 0.1766, 0.24],

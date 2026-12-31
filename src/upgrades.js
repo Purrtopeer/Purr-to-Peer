@@ -43,7 +43,7 @@ export class Upgrades {
     this.updateBelt(dt);
     if (G.purr.zoomT <= 0) { this.snapN = 0; this.snapT = 0.25; }
     this.cooldown = Math.max(0, this.cooldown - dt);
-    while (this.points >= this.next) { this.points -= this.next; this.next = Math.round(this.next * TUNE.upgrade.growth); this.queue++; }
+    while (this.points >= this.next) { this.points -= this.next; this.next += TUNE.upgrade.more; this.queue++; }
     if (this.queue > 0 && this.cooldown <= 0 && G.mode === 'play' && G.purr.pounceT <= 0) this.open();
     // (v58) Litter Box perk: one drops beside the weakest node that has lost its sound (or is muted)
     if (this.perks.cheese && G.isNight()) {

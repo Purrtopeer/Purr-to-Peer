@@ -87,10 +87,10 @@ export class Rats {
   spawn(type, x, z, layer, o = {}) {
     const T = RAT_TYPES[type];
     const surfaceDay = layer === 'surface' && (this.G.st.phase === 'day' || this.G.st.phase === 'dawn');
-    const D = this.G.D, might = 1 + TUNE.loot.rat * this.G.might, hpMul = (o.hpMul || 1) * (1 + 0.05 * (this.G.st.cycle - 1)) * D.hp * TUNE.ratHp * might; // (v62: stronger with all they have stolen)
+    const D = this.G.D, might = 1 + TUNE.loot.rat * this.G.might, hpMul = (o.hpMul || 1) * (1 + 0.05 * (this.G.st.cycle - 1)) * D.hp * might; // (v62: stronger with all they have stolen)
     const r = {
       id: this.nextId++, type, T, x, z, vx: 0, vz: 0, yaw: rand(0, 6.28), layer,
-      hp: T.hp * hpMul, maxHp: T.hp * hpMul, scale: T.scale, speed: T.speed * rand(0.88, 1.12) * D.speed, dmg: T.dmg * might,
+      hp: T.hp * hpMul, maxHp: T.hp * hpMul, scale: T.scale, speed: T.speed * rand(0.88, 1.12) * D.speed, dmg: T.dmg * might * TUNE.ratDmg,
       state: 'move', t: rand(0, 3), emergeT: o.emerge ? 0.6 : 0, think: rand(0, 0.4), atkCd: rand(0.3, 1), stunT: 0, glueT: 0, hitT: 0,
       carry: null, buffed: false, post: !!o.post, weak: surfaceDay, goal: null, tgt: null, deployed: false, fuse: 0, lunge: 0, lungeCd: rand(1, 3), spitCd: rand(1, 2.5),
       followT: 0, home: o.home || null, bite: 0, eatT: 0, plan: null, r: 0.13 * T.scale, stuck: 0, score: 0, swarmT: 0,
@@ -142,7 +142,7 @@ export class Rats {
     }
   }
   // (v76, the owner) how many more there may be in the streets now, whatever brings them up (the guards of the rats' relay come on top)
-  get cap() { return this.G.st.endless ? TUNE.caps.endless[this.full ? 0 : 1] : this.G.D.top; }
+  get cap() { return this.G.st.endless ? TUNE.caps.endless[this.full ? 0 : 1] : this.full ? this.G.D.most : this.G.D.top; }
   get room() { let n = this.cap; for (const r of this.list) if (!r.dead && r.layer === 'surface' && !r.post) n--; return n; }
   // how many come in a group that attacks a node tonight
   get raidSize() { return Math.round(TUNE.raid.size[Math.min(this.G.st.cycle, 5) - 1] * this.G.D.count); }
@@ -378,7 +378,7 @@ export class Rats {
     G.combat.disp.hurtAt(r.x, r.z, 3, DISP.boom, r.layer);
     if (r.layer === 'surface') for (const rel of G.relays) if (rel.alive && !rel.h.hum && dist2(rel.x, rel.z, r.x, r.z) < 3.6 * 3.6) G.hitRelay(rel, 35 * (r.buffed ? 1.25 : 1), 1);
     const p = G.purr;
-    if (p.layer === r.layer && dist2(p.x, p.z, r.x, r.z) < 3.1 * 3.1) G.hurtPurr(20, r.x, r.z, 'burst');
+    if (p.layer === r.layer && dist2(p.x, p.z, r.x, r.z) < 3.1 * 3.1) G.hurtPurr(20 * TUNE.ratDmg, r.x, r.z, 'burst');
     for (const o of this.query(r.x, r.z, 3, r.layer, [])) if (o !== r && !o.dead) this.damage(o, 22, { knock: 3, fx: r.x, fz: r.z });
   }
   buff(r) {

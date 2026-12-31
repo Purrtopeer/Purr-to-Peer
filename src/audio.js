@@ -183,7 +183,7 @@ export class Sound {
   // ---- Purr's voice
   meow(p = 1) { this.one('meow', 0.35, 1, 1 + (p - 1) * 0.35); }
   purr(on) { if (on) this.hold('purr'); }
-  hiss() { this.one('hiss', 0.25); }
+  hiss(v) { this.one('hiss', 0.25, v); }
   whoosh() { if (this.ok('whoosh', 0.2)) this.hiss2(0.26, 0.2, 'bandpass', 500, 2800, { q: 1.6, a: 0.08, rv: 0.15, kept: 1 }); }
   hurt() { this.one('hurt', 0.3); }
 
@@ -192,7 +192,6 @@ export class Sound {
   fishbone() { this.one('fishbone', 0.2); }
   hairball() { this.one('hairball', 0.07); }
   laser() { this.one('laser', 0.3); }
-  shuriken() { this.one('shuriken', 0.2); }
   zap() { this.one('zap', 0.1); }
   bonk() { this.one('bonk', 0.12); }
   boom() { this.one('boom', 0.08); }
@@ -252,7 +251,7 @@ export class Sound {
   evChirp() { if (this.ok('ev', 0.6)) for (const d of [0, 0.14]) { this.tone(1400, 1950, 0.09, 0.13, 'sine', { d, a: 0.008, rv: 0.1 }); this.tone(700, 975, 0.08, 0.05, 'sine', { d, a: 0.008 }); } }
   honk() { this.one('honk', 1.5); }
   acid() { this.one('acid', 0.15); }
-  screech(big) { this.one(big ? 'scream' : 'screech', 1); }
+  screech(big, v) { this.one(big ? 'scream' : 'screech', 1, v); }
   roar() { this.one('roar', 1.2); }
   growl(small) { this.one(small ? 'grunt' : 'growl', small ? 0.25 : 0.5); }
   slam() { this.one('slam', 0.2); }

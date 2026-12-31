@@ -689,7 +689,7 @@ export class EVs {
       const c = Math.cos(e.yaw), s = Math.sin(e.yaw), dx = x - e.x, dz = z - e.z, u = dx * c - dz * s - a, v = dx * s + dz * c - b, p = Math.abs(u) - w, q = Math.abs(v) - l;
       if (p > R || q > R) continue;
       const h = p > 0 && q > 0 ? hyp(p, q) : Math.max(p, q), k = p > 0 && q > 0 ? p / h : p > q ? 1 : 0, n = p > 0 && q > 0 ? q / h : 1 - k, d = R - h, i = u < 0 ? -k : k, j = v < 0 ? -n : n;
-      if (d > m) { m = d; out = [i * c + j * s, j * c - i * s, d]; }
+      if (d > m) { m = d; out = [i * c + j * s, j * c - i * s, d, e]; }
     }
     return out;
   }

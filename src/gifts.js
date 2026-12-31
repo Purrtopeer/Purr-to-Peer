@@ -44,7 +44,7 @@ export class Gifts {
   update(dt) {
     const G = this.G, s = G.st, p = G.purr;
     const over = s.endless || s.phase === 'finale'; // (nothing new then; what waits can still be fetched)
-    if (!this.told && s.phase === 'day' && s.phaseT > 14) { this.told = 1; const [a, b] = this.homes.map((q) => G.houses[q.id]); G.say('MESH', `${a.name} (${a.address}) and ${b.name} (${b.address}) are renowned inventors. They contributed a lot to the Open Source Foundation. Fix their nodes ASAP, Purr. They might be able to help…`); }
+    if (!this.told && s.phase === 'day' && s.phaseT > 14) { this.told = 1; const [a, b] = this.homes.map((q) => G.houses[q.id]); G.say('MESH', `${a.name} (${a.address}) and ${b.name} (${b.address}) are renowned inventors. They contributed a lot to the OSF. Fix their nodes ASAP, Purr. They might be able to help…`); }
     for (const b of this.homes) {
       if (!this.met(b)) { // (v62) the moment his node works: by day he comes out, and that is a scene (meet.js; later, the first time Purr is at his house); by night Purr has a word
         const h = G.houses[b.id], n = h.node, up = !!n && n.alive && n.popT >= 0 && n.hp >= TUNE.hum.hp, was = b.up; b.up = up;

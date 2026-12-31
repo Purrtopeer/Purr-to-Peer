@@ -28,13 +28,13 @@ export const CUL = { x: -80, z: 0, r: 14, island: 5 };
 // The streets run on out of town past every corner, this far from the centre (scenery only; play stops at the edge).
 export const OUT = 420;
 // Difficulty levels (v76: the owner's own table; the game opens on Rookie). count: rats per wave and night, top: the most there can be at once in the
-// streets (the guards of the rats' relay come on top), reached at the end of the last night, hp: rat and nest health, speed: rat speed, dmg: damage to Purr, relay: damage to relays, boss: Royal health,
-// offline: seconds the mesh may stay offline, tower: seconds to bring down a finished rats' relay (v58), xp: upgrade points, regen: Purr's healing. Royals: warn = how long their
+// streets (the guards of the rats' relay come on top), reached at the end of the last night, hp: rat and nest health, speed: rat speed, dmg: damage to Purr, relay: damage to relays, boss: the children's health (v81, the owner: 1,600, 2,500 and 3,300), royal: the King's and the Queen's,
+// offline: seconds the mesh may stay offline, tower: seconds to bring down a finished rats' relay (v58), xp: how much of all upgrade points counts, earn: those for a new node, catnip, a house's first power, each parcel left on its porch in the morning (v79, the owner's), regen: Purr's healing. Royals: warn = how long their
 // attack warnings last, combo = whether they team up in the finale (and the Queen's kind spit one shot more), extra = extra projectiles, bcd = attack cooldowns.
 export const DIFF = {
-  rookie: { name: 'Rookie', count: 0.8, top: 135, hp: 0.85, speed: 0.97, dmg: 0.7, relay: 0.7, boss: 0.65, offline: 45, tower: 45, xp: 0.6, regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take 30% less damage than on Normal, and a silent town gives you 45 s to restore the signal.' },
-  normal: { name: 'Normal', count: 1, top: 158, hp: 1, speed: 1, dmg: 1, relay: 1, boss: 1, offline: 40, tower: 40, xp: 0.5, regen: 1.21, warn: 1, combo: true, extra: 0, bcd: 1, kid: 10, desc: 'The game as designed.' },
-  hard: { name: 'Hard', count: 1.25, top: 195, hp: 1.18, speed: 1, dmg: 1.18, relay: 1.18, boss: 1.3, offline: 35, tower: 40, xp: 0.6, regen: 1, warn: 0.9, combo: true, extra: 1, bcd: 0.9, kid: 11, desc: 'More, tougher rats that hit harder, and only 35 s to get a silent town talking again.' },
+  rookie: { name: 'Rookie', count: 0.8, top: 135, most: 190, hp: 0.85, speed: 0.97, dmg: 0.7, relay: 0.7, boss: 0.64, royal: 0.85, offline: 45, tower: 45, xp: 0.8, earn: [5, 3, 5, 15], regen: 1.5, warn: 1.15, combo: false, extra: 0, bcd: 1, kid: 8.2, desc: 'Fewer, weaker rats. Purr and the nodes take 30% less damage than on Normal, and a silent town gives you 45 s to restore the signal.' },
+  normal: { name: 'Normal', count: 1, top: 158, most: 220, hp: 1, speed: 1, dmg: 1, relay: 1, boss: 1, royal: 1, offline: 40, tower: 40, xp: 1, earn: [5, 3, 4, 10], regen: 1.21, warn: 1, combo: true, extra: 0, bcd: 1, kid: 10, desc: 'The game as designed.' },
+  hard: { name: 'Hard', count: 1.25, top: 195, most: 270, hp: 1.18, speed: 1, dmg: 1.18, relay: 1.18, boss: 1.32, royal: 1.3, offline: 35, tower: 40, xp: 1.2, earn: [5, 3, 3, 10], regen: 1, warn: 0.9, combo: true, extra: 1, bcd: 0.9, kid: 11, desc: 'More, tougher rats that hit harder, and only 35 s to get a silent town talking again.' },
 };
 
 // (v76, the owner) The report's ranks, A to E: the least score for A, B, C and D (the points are as they always were); quick: the share of it in a quick run.
@@ -116,11 +116,11 @@ export const TUNE = {
   folk: { see: 40, scare: 10, clear: 15, wait: 5, run: 2.6 },
   // (v58) the rats' relay (tower.js), in the middle of the greenbelt path: r its footprint; work: seconds of building with no node
   // down (longer than a night); down: how much faster per node that is down; kid: with one of the King's children there (for stay
-  // seconds at a time); hp: health when finished, by night (v62: on night 1 about 30 seconds of fire), min: the share it starts with; guards: on
+  // seconds at a time); hp: health when finished, by night (v81, the owner: a bit more; 25% on top of v62's, which took about 30 seconds of fire on night 1), min: the share it starts with; guards: on
   // night 1 and more each night, day: by day, again: seconds until a fallen one is replaced; mad: seconds after a hit that all of them are after Purr
-  tower: { x: 0, z: 0, r: 1.35, work: 200, down: 0.15, kid: 0.1, stay: [20, 40], hp: [850, 1500, 2000, 2500, 3000], min: 0.15, guards: [10, 5], most: [50, 40], again: 8, mad: 9, points: 14, scrap: 12 },
+  tower: { x: 0, z: 0, r: 1.35, work: 200, down: 0.15, kid: 0.1, stay: [20, 40], hp: [1050, 1900, 2500, 3100, 3750], min: 0.15, guards: [10, 5], most: [50, 40], again: 8, mad: 9, points: 21, scrap: 12 },
   purr: { speed: 12, accel: 75, radius: 0.24, hp: 100, pounceDist: 7.5, pounceTime: 0.36, pounceCd: 2.2, pounceR: 1.8, pounceDmg: 26, zoomies: 8, zoomiesCharge: 28, regenDay: 0.6 },
-  upgrade: { cooldown: 42, first: 6, growth: 1.2, kill: 1, relay: 4, catnip: 4 },
+  upgrade: { cooldown: 10, first: 30, more: 10 }, // (v79, the owner: a ladder. The first card costs 30 points, each one after that 10 more, with 10 s between two; it was 6 points, 20% more each and 42 s)
   nightRats: { base: [40, 50, 62, 74, 86], ramp: [24, 28, 34, 40, 46], hunt: 0.75, for: [40, 80] }, // surface rat targets per night (start + ramp); (v63, the owner: far more of them) hunt: the share that goes for Purr as soon as it is up, for so many seconds
   // (v51, 22 Dec, the owner's add-on 4: peer to peer can't be shut down) a house without a working node still lights at
   // `low` of full power, and the mesh keeps a very low, interrupted signal
@@ -135,7 +135,7 @@ export const TUNE = {
   // spawning `rate` times faster. (v76, the owner) On the last night as many as DIFF.top, and `last`: the share of them that are more on top of the
   // night's mix, of the kinds that hurt Purr most, and go straight for him. (v51: the children come up every night, KIDS; on night 5 the King and Queen too, NIGHT5.)
   rain: { rats: 1.2, rate: 1.3, last: 0.2, kinds: ['chewer', 'spitter', 'bloater'] },
-  ratHp: 1.25, // every rat's health on top of RAT_TYPES (v21: a bit tougher)
+  ratDmg: 1.2, // what every small rat's attacks do to Purr, on top of RAT_TYPES (v77, the owner: 20% more)
   // Royals: health is BOSSES.hp times the difficulty (fixed for the run; damage stays between fights); `dmg` scales
   // every Royal attack; `surfR` is their body radius in the streets (they hop fences they can't squeeze past).
   royal: { dmg: 1.2, surfR: 0.45 },
@@ -145,16 +145,16 @@ export const TUNE = {
   nest: { hp: 140, hpCycle: 45, reach: 24, relayMul: 1.5, spawnW: 1.4, calm: 0.45, cut: 0.12, cutMax: 0.24, points: 12, scrap: 8 },
 };
 
-// Rat roster. Sizes are multiples of the standard rat (0.25 x 0.5 x 0.3 m).
+// Rat roster. Sizes are multiples of the standard rat (0.25 x 0.5 x 0.3 m). hp: (v81, the owner's numbers) what each has on Normal on night 1.
 export const RAT_TYPES = {
-  nibbler: { name: 'Nibbler', hp: 14, speed: 4.6, dmg: 5, scale: 1.0, pts: 1, scrap: 1, goal: 'purr', color: 0x6a5d54 },
-  snatcher: { name: 'Snatcher', hp: 18, speed: 6.6, dmg: 3, scale: 1.0, pts: 2, scrap: 2, goal: 'loot', color: 0x5c4c42 },
-  gnaw: { name: 'Gnaw Pack', hp: 10, speed: 7.4, dmg: 4, scale: 0.85, pts: 1, scrap: 1, goal: 'purr', color: 0x4c4440 },
-  chewer: { name: 'Chewer', hp: 48, speed: 3.7, dmg: 9, chew: 6.5, scale: 1.25, pts: 3, scrap: 3, goal: 'relay', color: 0x6e5a4a },
-  spitter: { name: 'Acidbreath', hp: 30, speed: 3.5, dmg: 10, range: 8.5, scale: 1.12, pts: 3, scrap: 3, goal: 'relay', color: 0x57624a },
-  jammer: { name: 'Jammer', hp: 42, speed: 3.3, dmg: 6, scale: 1.15, pts: 4, scrap: 4, goal: 'jam', color: 0x4e4a5c },
-  bloater: { name: 'Bloater', hp: 38, speed: 2.9, dmg: 8, scale: 1.45, pts: 3, scrap: 3, goal: 'relay', color: 0x667a3e },
-  guard: { name: 'Armored Chewer', hp: 130, speed: 3.1, dmg: 14, chew: 9, scale: 1.55, pts: 6, scrap: 6, goal: 'guard', armor: 0.45, color: 0x55504a },
+  nibbler: { name: 'Nibbler', hp: 20, speed: 4.6, dmg: 5, scale: 1.0, pts: 1, scrap: 1, goal: 'purr', color: 0x6a5d54 },
+  snatcher: { name: 'Snatcher', hp: 25, speed: 6.6, dmg: 3, scale: 1.0, pts: 2, scrap: 2, goal: 'loot', color: 0x5c4c42 },
+  gnaw: { name: 'Gnaw Pack', hp: 15, speed: 7.4, dmg: 4, scale: 0.85, pts: 1, scrap: 1, goal: 'purr', color: 0x4c4440 },
+  chewer: { name: 'Chewer', hp: 60, speed: 3.7, dmg: 9, chew: 6.5, scale: 1.25, pts: 3, scrap: 3, goal: 'relay', color: 0x6e5a4a },
+  spitter: { name: 'Acidbreath', hp: 43, speed: 3.5, dmg: 10, range: 8.5, scale: 1.12, pts: 3, scrap: 3, goal: 'relay', color: 0x57624a },
+  jammer: { name: 'Jammer', hp: 57, speed: 3.3, dmg: 6, scale: 1.15, pts: 4, scrap: 4, goal: 'jam', color: 0x4e4a5c },
+  bloater: { name: 'Bloater', hp: 57, speed: 2.9, dmg: 8, scale: 1.45, pts: 3, scrap: 3, goal: 'relay', color: 0x667a3e },
+  guard: { name: 'Armored Chewer', hp: 125, speed: 3.1, dmg: 14, chew: 9, scale: 1.55, pts: 6, scrap: 6, goal: 'guard', armor: 0.45, color: 0x55504a },
 };
 export const RAT_KEYS = Object.keys(RAT_TYPES);
 
@@ -179,7 +179,7 @@ export const KIDS = [
   { kind: 'queen', name: 'Greata', col: 0xd2692a, size: 0.8 },
   { kind: 'king', name: 'Drat', col: 0x7d6bff, size: 0.62 },
 ];
-export const KID = { hp: 2000, dmg: 0.6, rest: 0.4, warn: 0.7, size: 0.68, at: [0.07, 0.19, 0.31, 0.43], first: 0.35 }; // (v76, the owner) first: Bratla on night 1, after 60 seconds
+export const KID = { hp: 2500, dmg: 0.69, rest: 0.344, warn: 0.7, size: 0.68, at: [0.07, 0.19, 0.31, 0.43], first: 0.35 }; // (v76, the owner) first: Bratla on night 1, after 60 seconds
 
 // (v51, 21 Dec) The Gnawer arsenal (arsenal.js; the owner's design and names): the weapons and traps of the King, the
 // Queen and their children, each in a sewer-junk version and a node-tech (upgraded) one. kit: what each Royal carries,
@@ -196,7 +196,8 @@ export const GNAW = {
   names: { gun: ['Rivet Gun', 'Volt Gun'], net: ['Tripwire Net', 'Sensor Net'], flea: ['Flea Bomb', 'Nano Fleas'], grease: ['Grease Trap', 'Grease Fire'], crackers: ['Rat-a-Tat', 'Bomb Drone'], sludge: ['Sludge Thrower', 'Cryo Sludge'] },
   kit: { c1: [1, 1, 0, 0, 0, 0], c2: [2, 2, 2, 0, 0, 0], c3: [2, 2, 2, 2, 1, 0], c4: [2, 2, 2, 2, 1, 1], c5: [2, 2, 2, 2, 2, 2], king: [3, 3, 3, 3, 3, 3], queen: [3, 3, 3, 3, 3, 3] },
   per: 3, up: { dmg: 0.08, cd: 0.04, fx: 0.05 },
-  dmg: { rivet: 9, volt: 24, sludge: 3, bite: 1.5, bang: 9, dive: 20, net: 6, sensor: 10, fire: 5 },
+  dmg: { rivet: 7.85, volt: 22.95, sludge: 3, bite: 1.5, bang: 9, dive: 20, net: 6, sensor: 10, fire: 5 }, // the children's (KID.dmg of it; v81, the owner: a rivet 6.5, the Volt Gun 19)
+  big: { rivet: 10, volt: 21.67, sludge: 5, bite: 2.5, bang: 12.5, dive: 25, net: 7.5, sensor: 11.7, fire: 7.5 }, // (v77, the owner) the King's and the Queen's (v81: a rivet 12, the Volt Gun 26)
   hold: { volt: 0.7, net: 1.8, sensor: 2.2, ice: 1.2 },
   cd: { wpn: 2.6, gun: 4, flea: 7, crackers: 6, sludge: 9, trap: 11 },
   traps: 8, perBoss: 3, life: 40,
@@ -225,20 +226,20 @@ export const GATE = { hp: 400, hold: 45, rest: 15, bomb: 4, laser: 3, melt: [15,
 // (v51, 21 Dec) the owner's names for the King and Queen (the names list's N-08 and N-09; the children's are G-01,
 // G-09, G-17, G-25 and G-33, with KIDS' names, N-17, as the fallback)
 export const BOSSES = {
-  king: { name: 'Abratul', hp: 10000, speed: 5.4, dmg: 22, cistern: { x: 0, z: -34 }, nest: 'north', crown: PAL.gold, robe: 0xa3122f },
-  queen: { name: 'Nrata', hp: 10000, speed: 4.1, dmg: 18, cistern: { x: 0, z: 34 }, nest: 'south', crown: 0xfff3d0, robe: PAL.cheese },
+  king: { name: 'Abratul', hp: 10000, speed: 0.9, rest: 0.83, dmg: 22, cistern: { x: 0, z: -34 }, nest: 'north', crown: PAL.gold, robe: 0xa3122f },
+  queen: { name: 'Nrata', hp: 10000, speed: 0.85, rest: 0.83, dmg: 18, cistern: { x: 0, z: 34 }, nest: 'south', crown: 0xfff3d0, robe: PAL.cheese },
 };
 
 // Weapons: per-level values (index 0 = level 1). Level 6 = evolved.
 export const WEAPONS = {
   kibble: { name: 'Kibble Blaster', evo: 'Twin Kibble Blasters', icon: 'KB', desc: 'Fast auto-aim kibble bolts.', cd: [0.46, 0.41, 0.36, 0.32, 0.28, 0.2], dmg: [10, 12, 14, 17, 20, 22], range: 17 },
   fishbone: { name: 'Fishbone Scatter', evo: 'Sardine Storm', icon: 'FS', desc: 'Close-range spread that knocks rats back.', cd: [1.25, 1.15, 1.05, 0.95, 0.85, 0.7], dmg: [9, 10, 12, 14, 16, 18], count: [5, 5, 6, 7, 8, 10], range: 7.5 },
-  hairball: { name: 'Hairball Minigun', evo: 'Hairball Hurricane', icon: 'HM', desc: 'Rapid spray for thick swarms.', cd: [0.13, 0.12, 0.11, 0.1, 0.09, 0.06], dmg: [4, 4.5, 5, 5.5, 6.5, 7], range: 12 },
+  hairball: { name: 'Hairball Minigun', evo: 'Hairball Hurricane', icon: 'HM', desc: 'Rapid spray for thick swarms.', cd: [0.13, 0.12, 0.11, 0.1, 0.09, 0.06], dmg: [5, 6.7, 7.6, 9, 10, 12], range: 12 },
   laser: { name: 'Laser Pointer', evo: 'Red-Dot Death Ray', icon: 'LP', desc: 'Piercing beam that leaves a scorch trail.', cd: [1.7, 1.55, 1.4, 1.25, 1.1, 3.4], dmg: [26, 31, 37, 44, 52, 30], range: 18 },
   shuriken: { name: 'Shuriken Stars', evo: 'Razor Star Storm', icon: 'SS', desc: 'Spinning stars that pin rats and carry lightning.', cd: [1.5, 1.4, 1.3, 1.2, 1.1, 0.9], dmg: [14, 16, 19, 22, 25, 26], count: [3, 3, 4, 4, 5, 8], range: 13 },
-  static: { name: 'Static Fur', evo: 'Thunder Fluff', icon: 'SF', desc: 'Chain lightning through rats, EVs and canals.', cd: [1.5, 1.4, 1.3, 1.2, 1.1, 0.9], dmg: [18, 21, 24, 28, 32, 36], jumps: [3, 4, 4, 5, 6, 9], range: 9 },
-  yarn: { name: 'Yarn Field', evo: 'Wrecking Yarn', icon: 'YF', desc: 'His belt spins glowing force fields around him that knock rats out.', cd: [0, 0, 0, 0, 0, 0], dmg: [12, 14, 16, 19, 22, 30], count: [2, 2, 3, 3, 4, 5], range: 2.3 },
-  bomb: { name: 'Antimatter Treat', evo: 'Antimatter Buffet', icon: 'AT', desc: 'Opens, pulls the rats in and bursts in a ring of plasma.', cd: [3.6, 3.3, 3.0, 2.7, 2.4, 2.6], dmg: [46, 54, 62, 72, 84, 70], radius: [3.4, 3.6, 3.8, 4.1, 4.4, 4.0], range: 12 },
+  static: { name: 'Static Fur', evo: 'Thunder Fluff', icon: 'SF', desc: 'Chain lightning through rats, EVs and canals.', cd: [1.5, 1.4, 1.3, 1.2, 1.1, 0.9], dmg: [18, 21, 24, 28, 35, 36], jumps: [3, 4, 4, 5, 6, 9], range: 9 },
+  yarn: { name: 'Yarn Field', evo: 'Wrecking Yarn', icon: 'YF', desc: 'His belt spins glowing force fields around him that knock rats out.', cd: [0, 0, 0, 0, 0, 0], dmg: [12, 14, 16, 19, 25, 32], count: [2, 2, 3, 3, 4, 5], range: 2.3 },
+  bomb: { name: 'Antimatter Treat', evo: 'Antimatter Buffet', icon: 'AT', desc: 'Opens, pulls the rats in and bursts in a ring of plasma.', cd: [3.6, 3.3, 3.0, 2.7, 2.4, 2.6], dmg: [46, 54, 62, 72, 84, 84], radius: [3.4, 3.6, 3.8, 4.1, 4.4, 4.0], range: 12 },
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS);
 

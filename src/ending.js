@@ -34,7 +34,7 @@ export class Ending {
     const [b, w] = kitGeometry(), g = (this.box = new Group());
     this.boxM = glowMat(); this.coneM = fxMat({ side: 2, vertexColors: true });
     g.add(new Mesh(bare(b), SHARED.lit), new Mesh(w, this.boxM), new Mesh(fade(new CylinderGeometry(0.95, 0.1, 1.5, 40, 1, true).translate(0, 0.85, 0)), this.coneM), (this.ring = new Mesh(fade(waveRing(), 1), this.coneM)));
-    g.scale.setScalar(0.5); G.R.ents.add(g);
+    g.scale.setScalar(0.5); for (const i of [0, 1]) g.children[i].scale.setScalar(2); G.R.ents.add(g);
     this.chip = new Mesh(new CylinderGeometry(0.014, 0.014, 0.012, 12), (this.chipM = glowMat({ vertexColors: false }))); G.R.ents.add(this.chip);
     this.reset();
   }
@@ -78,7 +78,7 @@ export class Ending {
     if (!f) { this.box.visible = false; return; }
     while (!royalJobs(1e9)); // (v62: a very slow device may still be sculpting people: a figure of light needs them finished)
     const g = (this.fig = holo(f)); g.position.set(x, 0.3, z); g.rotation.y = yaw; g.scale.setScalar(size); g.U.uC.value.copy(hdr(col, 1)); this.G.R.ents.add(g);
-    Object.assign(this, { glitch, on: 1, figK: 0, sit: 0 }); this.box.visible = true; this.box.position.set(x, 0.09, z);
+    Object.assign(this, { glitch, on: 1, figK: 0, sit: 0 }); this.box.visible = true; this.box.position.set(x, 0.01, z);
     this.boxM.color.copy(hdr(col, 2.4)); this.coneM.color.setHex(col);
   }
   figure(dt) {
@@ -212,7 +212,7 @@ export class Ending {
     const V = this.G.van, r = V.root, sg = x1 > x0 ? 1 : -1; let t = 0, was = x0; r.position.set(x0, 0, z); r.rotation.y = (sg * PI) / 2; V.marks.visible = false;
     this.live.push((dt) => {
       if (t >= T) return; t = min(T, t + dt); const k = t / T, x = x0 + (x1 - x0) * (stop ? 1 - (1 - k) ** 2 : k * k), d = (x - was) * sg; was = x; r.position.x = x;
-      V.rolls.forEach((w, i) => { w.rotation.x += (i < 2 ? -d : d) / 0.38; });
+      V.rolls.forEach((w, i) => { w.rotation.x += (i < 2 ? -d : d) / 0.5; });
     });
   }
   *street() {
@@ -231,7 +231,7 @@ export class Ending {
         if ((t += dt) < 0) return; const x1 = X + 1 + i * 0.62, z1 = Z + [0, 0.42, -0.42][i];
         if (!s) { q.y = -0.7 + 0.95 * sin(min(1, t / 0.4) * PI * 0.7); if (t > 0.42) { s = 1; q.y = 0; q.stay = true; q.path = [[g.x - 0.3 - i * 0.2, g.z - 2.4], [X + 4.3, Z - (i - 1) * 0.3]]; [q.tx, q.tz] = q.path[0]; q.wait = 0; } }
         else if (s === 1 && !(q.path && q.path.length) && abs(V.root.position.x - X) < 0.05) { s = 2; t = 0; q.x0 = q.x; q.z0 = q.z; q.path = null; }
-        else if (s === 2) { const k = min(1, t / 0.45); q.x = q.x0 + (x1 - q.x0) * k; q.z = q.z0 + (z1 - q.z0) * k; q.y = 0.45 * k + 0.55 * sin(k * PI); q.yaw = -PI / 2; if (k === 1) { s = 3; q.y = 0.45; if (i) this.arm(q, ['fishbone', 'hairball'][i - 1]); } }
+        else if (s === 2) { const k = min(1, t / 0.45); q.x = q.x0 + (x1 - q.x0) * k; q.z = q.z0 + (z1 - q.z0) * k; q.y = 0.75 * k + 0.55 * sin(k * PI); q.yaw = -PI / 2; if (k === 1) { s = 3; q.y = 0.75; if (i) this.arm(q, ['fishbone', 'hairball'][i - 1]); } }
         else if (s === 3) { q.x = V.root.position.x + 1 + i * 0.62; q.face = { x: q.x + 9, z: q.z }; }
       });
     });
@@ -270,10 +270,10 @@ export class Ending {
     if (this.arms) { this.arms.visible = true; return; }
     const V = this.G.van, g = (this.arms = new Group()), guns = this.G.purrM.guns, K = Object.keys(guns), lm = new Mesh(new CylinderGeometry(0.012, 0.012, 2.6, 6).rotateX(PI / 2), glowMat({ color: hdr(PAL.cyan, 3), vertexColors: false }));
     for (const s of [-1, 1]) {
-      for (const y of [0.52, 2.12]) { const l = lm.clone(); l.position.set(s * 0.78, y, -1.4); g.add(l); }
+      for (const y of [0.52, 1.98]) { const l = lm.clone(); l.position.set(s * 0.78, y, -1.4); g.add(l); }
       for (let i = 0; i < 8; i++) { const m = guns[K[(i + (s > 0 ? 1 : 0)) % 4]].clone(); m.visible = true; m.scale.setScalar(1.5); m.position.set(s * 0.8, i % 2 ? 1.62 : 1.22, -2.35 + (i >> 1) * 0.6); m.rotation.set(-0.5, 0, 0); g.add(m); }
     }
-    V.root.add(g);
+    V.up.add(g);
   }
 
   // ------------------------------------------------------------ 4: the last fight

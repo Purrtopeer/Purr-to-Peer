@@ -148,8 +148,7 @@ function updateAim() {
   if (!m.inside || !G.settings.mouseAim) { G.aim.ok = false; return; }
   const cam = R.camera;
   ray.set((m.x / R.w) * 2 - 1, -(m.y / R.h) * 2 + 1, 0.5).unproject(cam).sub(cam.position).normalize();
-  if (ray.y > -1e-3) { G.aim.ok = false; return; }
-  const t = -cam.position.y / ray.y;
+  const t = cam.position.y / Math.max(-ray.y, 0.02); // (v78: at the horizon or over it, which a lowered camera shows: far off that way)
   G.aim.x = cam.position.x + ray.x * t;
   G.aim.z = cam.position.z + ray.z * t;
   G.aim.ok = true;

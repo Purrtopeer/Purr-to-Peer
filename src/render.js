@@ -93,6 +93,7 @@ export class Renderer {
     this.winBoost = 0; this.lamps = 0;
     this.envKey = 'day';
     this.cinematic = null; // { x, z, dist } overrides follow target
+    this.low = 0; this.room = 45; this.slope = PITCH; // (v78) how low the player has tilted it (0..1), how far behind Purr there is room for it, the height's own angle
     this.w = 1; this.h = 1;
     this.q = this.desk ? 2 : 1; this.autoQ = true; // graphics level in use (0 low, 1 medium, 2 high); see setQuality
   }
@@ -147,13 +148,14 @@ export class Renderer {
   follow(x, z, dt, snap = false) {
     const tgt = this.cinematic || { x, z };
     if (snap || tgt.snap) this.target.set(tgt.x, 0, tgt.z);
-    else { this.target.x = damp(this.target.x, tgt.x, 6, dt); this.target.z = damp(this.target.z, tgt.z, 6, dt); }
+    else { const k = 6 + 30 * this.low; this.target.x = damp(this.target.x, tgt.x, k, dt); this.target.z = damp(this.target.z, tgt.z, k, dt); }
     const cam = this.camera;
     const hfov = 2 * Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
     // the High and Top cameras climb and tilt toward a map-like view (zoom 1.15 -> 2.6)
     const up = this.cinematic ? 0 : clamp((this.zoom - 1.15) / 1.45, 0, 1), lift = up * up * (3 - 2 * up);
-    // plus the player's own tilt (middle-drag / Shift + scroll), kept between a low and a near top-down view
-    const pitch = this.cinematic ? this.cinematic.pitch || PITCH : clamp(PITCH + 0.32 * lift + (this.tilt || 0), 0.45, 1.42);
+    // plus the player's own tilt (middle-drag / Shift + scroll), kept between Purr's own height (v78, the owner: "to be able to see further ahead"; until then 26 degrees) and a near top-down view
+    const slope = this.slope = PITCH + 0.32 * lift, pitch = this.cinematic ? this.cinematic.pitch || PITCH : clamp(slope + (this.tilt || 0), 0.045, 1.42);
+    const low = this.low = this.cinematic ? 0 : clamp((0.45 - pitch) / 0.4, 0, 1);
     const yaw = this.yaw = this.cinematic ? this.cinematic.yaw ?? YAW : YAW + this.yawOff, SY = Math.sin(yaw), CY = Math.cos(yaw);
     this.pitch = pitch;
     const base = this.coverage() / this.zoom; // cinematics (title, outro) ignore the player's camera height
@@ -165,16 +167,18 @@ export class Renderer {
     if (fa > 0 && this.scene.fog) { this.scene.fog.near += fa; this.scene.fog.far += fa * 1.25; }
     let sx = 0, sz = 0;
     if (this.shake > 0) { sx = (Math.random() - 0.5) * this.shake; sz = (Math.random() - 0.5) * this.shake; this.shake = Math.max(0, this.shake - dt * 2.2); }
-    const hz = Math.cos(pitch) * D;
-    const y = this.cinematic?.y || 0;
+    // (v78) down there it comes nearer to Purr when a house, a fence or a car stands behind him (room: game.js); nearer than 3.5 m the wall opens for it (gfx.js, the see-through hole)
+    if (low) D = Math.min(D, Math.max(this.room, 3.5) + 45 * (1 - low));
+    const hz = Math.cos(pitch) * D, y = this.cinematic?.y || low * 0.65;
+    const far = low ? this.scene.fog.far + 9 : 420; if (Math.abs(cam.far - far) > 2) { cam.far = far; cam.updateProjectionMatrix(); } // nothing is drawn that the haze hides
     cam.position.set(this.target.x + sx + SY * hz, y + Math.sin(pitch) * D, this.target.z + sz + CY * hz);
-    cam.lookAt(this.target.x + sx, y || 0.4, this.target.z + sz);
+    cam.lookAt(this.target.x + sx, this.cinematic?.y || 0.4 + low * 0.6, this.target.z + sz);
     // keep the shadow frustum centred on the action
     const s = this.sun;
-    const cx = this.target.x - SY * 2, cz = this.target.z - CY * 2;
+    const ah = 2 + 10 * low, cx = this.target.x - SY * ah, cz = this.target.z - CY * ah;
     s.target.position.set(cx, 0, cz);
     s.position.set(cx + this.dirV.x * 70, this.dirV.y * 70, cz + this.dirV.z * 70);
-    const half = clamp(D * 0.95, 11, 30 + 18 * lift);
+    const half = clamp(D * 0.95, 11 + (this.small ? 4 : 11) * low, 30 + 18 * lift);
     const sc = s.shadow.camera;
     if (Math.abs(sc.right - half) > 0.5) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix(); }
     if (this.boom) { this.boom.t -= dt; if (this.boom.t <= 0) this.boom = null; }
@@ -264,7 +268,7 @@ export class Renderer {
     cu.uSat.value = g.sat;
     cu.uBloom.value = g.bloom;
     cu.uExp.value = g.exp;
-    cu.uDof.value = this.cinematic ? 0.25 : 0.5;
+    cu.uDof.value = this.cinematic ? 0.25 : 0.5 - 0.3 * this.low;
     cu.uTime.value = U.time.value;
     this.r.info.reset();
     this.post.render(this.scene, this.camera);

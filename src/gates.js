@@ -98,7 +98,7 @@ export class Gates {
       if (n.d < 1.1) { const ax = g.vert ? Math.sign(mx - g.x) : 0, az = g.vert ? 0 : Math.sign(mz - g.z); e.x = n.x + ax * 1.2 + (g.vert ? 0 : e.x - n.x); e.z = n.z + az * 1.2 + (g.vert ? e.z - n.z : 0); }
     }
     for (const g of gates) { this.set(g, 'rising'); g.t = 0; G.combat.burst(g.cx, 0.1, g.cz, 0x6b5a45, 14, 'sewer', 4); }
-    this.trap = { s, t: 0, bosses };
+    this.trap = { s, t: 0, bosses }; for (const b of Object.values(G.royals.bosses)) if (sectionAt(b.x, b.z) !== s) b.wake = 0; // (v81) those left outside go home
     G.S.gate(); G.S.boom(); G.shake(0.45);
     G.toast('GATES SHUT!', 'bad');
     // (v51, 21 Dec) in the finale the King has a line the first time the gates shut on him (his meeting lines first,
@@ -137,7 +137,7 @@ export class Gates {
     if (!hot && Math.random() < 0.5) G.combat.spark(g.cx + (g.vert ? 0 : (Math.random() - 0.5) * g.w), 1 + Math.random(), g.cz + (g.vert ? (Math.random() - 0.5) * g.w : 0), 0, 0, 0xffc070, 4, 'sewer', 3);
     if (g.hp > 0) return;
     // blasted out of its track: the bars topple into the tunnel, scorched
-    g.hp = 0; this.set(g, 'broken'); g.t = 0; g.barG.visible = false;
+    g.hp = 0; this.set(g, 'broken'); g.t = 0; g.barG.visible = false; G.addPoints(20); // (v79, the owner: a gate gives upgrade points too)
     G.combat.burst(g.cx, 0.8, g.cz, 0x4a4542, 26, 'sewer', 5); G.combat.burst(g.cx, 0.5, g.cz, 0xff9a30, 20, 'sewer', 7);
     G.combat.decal(g.cx, g.cz, 0x0d0907, Math.min(3, g.w * 0.3), 9, 'sewer', 'splat');
     G.S.boom(); G.S.gate(); G.shake(0.5);

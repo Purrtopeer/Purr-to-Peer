@@ -101,99 +101,115 @@ export function nodeLootGeometry() {
     .build();
 }
 
-// Relay kit: a palm-sized graphite cube of folded relay with glowing seams that unpacks itself into a full mast
-// (future tech). g gets the body, w the seams (drawn with a glow material).
-function kitCube(g, w, x, y, z, s) {
-  g.rbox(s, s, s, s * 0.16, 0x2b3038, { x, y, z, m: T.metal });
-  w.box(s * 1.04, s * 0.08, s * 1.04, 0xffffff, { x, y, z }).box(s * 0.08, s * 1.04, s * 1.04, 0xffffff, { x, y, z });
-}
-export const kitGeometry = () => { const g = new GB(), w = new GB(); kitCube(g, w, 0, 0, 0, 0.34); return [g.build(), w.build()]; };
+// A node cube: a graphite cube of folded node with glowing seams that unpacks itself into a full node (future tech): [body, seams (drawn with a glow
+// material)]. (v80, the owner: "less then 5% of the big ones in size so purr can carry them": 1.3 cm, it was 34; some seventy of them fill one of the cubes on the van's roof.)
+export const kitGeometry = () => { const s = 0.013, b = s * 1.04, t = s * 0.1; return [new GB().rbox(s, s, s, s * 0.16, 0x2b3038, { m: T.metal }).build(), new GB().box(b, t, b, 0xffffff).box(t, b, b, 0xffffff).build()]; };
 
-// Purr's van: a white high-roof panel van with a cyan stripe, paw logos, a roof rack of relay masts and kit
-// cubes, and an amber beacon (front faces +z). Two hinged rear doors and a sliding side door (on the +x side) open
-// onto racks of relay cubes; loading bays are painted on the asphalt behind it and beside the side door.
+// Purr's van (v80, the owner: "to look like the one we use in the full version of the game the xl edition"): a white one-box van, lifted onto big
+// off-road tyres, with a raked windscreen, light-line head lamps, a black steel bumper with a bull bar, a roof rack with a rail, relay masts and trays of
+// small relay cubes, a cyan stripe and paw logos, and an amber beacon (front faces +z). `up` is all that stands on the wheels: LIFT higher than it is
+// written here. Two hinged rear doors and a sliding side door (on the +x side) open onto racks of relay cubes; loading bays are painted on the asphalt.
+export const LIFT = 0.3;
 export function makeVan() {
-  const root = new Group();
+  const root = new Group(), up = new Group(); up.position.y = LIFT; root.add(up);
   // the cab has a raked windscreen and door windows you can see into (seats, dashboard, yoke, a bulkhead behind)
   const st = [
-    [2.74, 0.86, 0.36, 0.8, 1], [2.64, 0.95, 0.3, 0.98, 1], [2.4, 0.99, 0.28, 1.14, 0.98], [1.95, 1.0, 0.28, 1.3, 0.96, 2],
-    [1.55, 1.0, 0.28, 1.82, 0.92, 2, -0.12], [1.2, 1.0, 0.28, 2.22, 0.9, 1, -0.32], [0.8, 1.0, 0.28, 2.38, 0.9, 1],
-    [0.42, 1.0, 0.28, 2.42, 0.92], [-2.3, 1.0, 0.28, 2.42, 0.92], [-2.62, 0.99, 0.3, 2.38, 0.92], [-2.74, 0.94, 0.34, 2.3, 0.92],
+    [2.62, 0.62, 0.5, 0.99, 1], [2.55, 0.84, 0.45, 1.07, 1], [2.42, 0.96, 0.4, 1.17, 1], [2.02, 1.02, 0.33, 1.36, 0.95, 2],
+    [1.55, 1.02, 0.33, 1.72, 0.92, 2, -0.12], [1.1, 1.01, 0.33, 2.03, 0.9, 1, -0.32], [0.75, 1.0, 0.33, 2.15, 0.9, 1],
+    [0.4, 1.0, 0.33, 2.2, 0.9], [-2.3, 1.0, 0.33, 2.25, 0.9], [-2.62, 0.99, 0.35, 2.22, 0.9], [-2.74, 0.94, 0.38, 2.14, 0.9],
   ];
-  const g = new GB(), well = wheels(g, [0.38, 0.26, 0xb9c0c7, 0.865, 1.72, -1.76, 1, 0.28], 1);
+  const g = new GB(), well = wheels(g, [0.42, 0.4, 0, 0.84, 1.6, -1.7, 1, 0.33], 1);
   const paint = paintMat(well, { color: 0xf3f5f7, roughness: 0.36, metalness: 0.04, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 1.1 });
   const [bodyG, glassG] = loft(st);
   const body = new Mesh(bodyG, paint), glass = new Mesh(glassG, glassMat(0.4));
-  const lights = new GB(), tail = new GB(), dark = 0x2a2d31, cyan = 0x14c8e0;
-  cabin(g, { sy: 0.86, fz: 0.86, dz: 1.6, dy: 1.32, w: 0.86, c: 0x2c2f35, base: [1.94, 1.27] });
-  g.rbox(1.92, 2.04, 0.05, 0.03, 0x2b2e33, { y: 1.34, z: 0.4, m: T.panel }); // bulkhead
-  for (const s of [-1, 1]) {
-    for (const z of [1.2, 0.43]) g.box(0.012, 0.92, 0.012, 0x1b1d21, { x: s * 1.004, y: 0.8, z }); // cab door seams
-    g.rbox(0.03, 0.04, 0.16, 0.01, 0xc9ced3, { x: s * 1.01, y: 1.18, z: 0.56, m: T.metal }); // door handles
-  }
-  g.box(1.4, 0.2, 5.1, 0x15171a, { y: 0.36 });
-  for (const z of [2.76, -2.78]) g.rbox(1.96, 0.24, 0.16, 0.05, dark, { y: 0.5, z, m: T.plastic });
-  g.rbox(1.2, 0.22, 0.04, 0.02, 0x1a1d21, { y: 0.88, z: 2.73, m: T.plastic });
+  const lights = new GB(), tail = new GB(), seams = new GB(), dark = 0x1d2024, cyan = 0x14c8e0, M = { m: T.metal };
+  cabin(g, { sy: 0.86, fz: 0.86, dz: 1.62, dy: 1.32, w: 0.86, c: 0x2c2f35, base: [1.98, 1.33] });
+  g.rbox(1.78, 1.76, 0.05, 0.03, 0x2b2e33, { y: 1.22, z: 0.38, m: T.panel }); // bulkhead
+  let n = g.vc; g.box(1.4, 0.2, 5, 0x15171a, { y: 0.36 }).dry(n);
+  // the steel bumper, its corners swept back, the bull bar and the shackles; the one at the back
+  g.rbox(1.5, 0.3, 0.24, 0.05, dark, { y: 0.5, z: 2.62, ...M }).rbox(1.96, 0.24, 0.16, 0.05, dark, { y: 0.5, z: -2.78, ...M })
+    .tube([[-0.5, 0.6, 2.7], [-0.44, 0.84, 2.78], [0, 0.87, 2.8], [0.44, 0.84, 2.78], [0.5, 0.6, 2.7]], 0.035, dark, M, 20, 7).box(0.9, 0.03, 0.03, dark, { y: 0.965, z: 2.6 });
+  // the roof rack: slats, a rail all the way round, the relay mast sections, the whip aerial
+  for (const y of [2.31, 2.43]) for (const x of [-0.82, 0.82]) g.tube([[0, y, 0.8], [x * 0.9, y, 0.78], [x, y, 0.6], [x, y, -0.8], [x, y, -2.3], [x * 0.9, y, -2.48], [0, y, -2.5]], 0.02, dark, M, 30, 6);
+  for (let i = 0; i < 9; i++) g.rbox(1.64, 0.03, 0.05, 0.01, dark, { y: 2.31, z: 0.65 - i * 0.38, ...M });
+  g.cyl(0.012, 0.012, 0.9, dark, { x: -0.6, y: 2.75, z: 0.5, ...M }, 6);
+  n = g.vc; for (const [w, y, z, h] of [[0.94, 1.36, 2.02, 0.02], [0.83, 2.05, 0.86, 0.07]]) g.tube([[-w, y, z], [0, y + h, z + 0.04], [w, y, z]], 0.035, 0x111316, { m: T.plastic }, 10, 6); // the windscreen's black frame: below, above, both sides (and no snow on it)
   for (const s of [-1, 1]) {
     // livery stripe (on the door side it skips the sliding door, which carries its own piece)
-    if (s < 0) g.box(0.014, 0.16, 4.5, cyan, { x: -1.009, y: 1.08, z: -0.35, m: T.gloss });
-    else g.box(0.014, 0.16, 1.4, cyan, { x: 1.009, y: 1.08, z: -1.9, m: T.gloss }).box(0.014, 0.16, 1.65, cyan, { x: 1.009, y: 1.08, z: 1.07, m: T.gloss });
+    if (s < 0) g.box(0.014, 0.14, 4.4, cyan, { x: -1.015, y: 1.05, z: -0.4, m: T.gloss });
+    else g.box(0.014, 0.14, 1.4, cyan, { x: 1.009, y: 1.05, z: -1.9, m: T.gloss }).box(0.014, 0.14, 1.6, cyan, { x: 1.017, y: 1.05, z: 1.05, m: T.gloss });
     // paw logo on the cargo side, behind the sliding door
-    g.cyl(0.25, 0.25, 0.014, cyan, { x: s * 1.009, y: 1.58, z: -1.75, rz: P / 2, m: T.gloss }, 20);
-    for (const [dy, dz] of [[0.3, -0.27], [0.42, -0.09], [0.42, 0.09], [0.3, 0.27]]) g.cyl(0.085, 0.085, 0.014, cyan, { x: s * 1.009, y: 1.58 + dy, z: -1.75 + dz, rz: P / 2, m: T.gloss }, 14);
-    g.rbox(0.08, 0.22, 0.15, 0.02, dark, { x: s * 1.09, y: 1.58, z: 1.26, m: T.plastic }).rbox(0.12, 0.03, 0.03, 0.01, dark, { x: s * 1.03, y: 1.5, z: 1.26 }); // mirrors
-    g.rbox(0.05, 0.05, 3.2, 0.01, dark, { x: s * 0.78, y: 2.5, z: -0.85, m: T.metal }); // roof rails
-    g.cyl(0.07, 0.07, 2.9, 0xb7bec5, { x: s * 0.2 - 0.25, y: 2.62, z: -0.75, rx: P / 2, m: T.metal }, 10); // relay mast sections
+    g.cyl(0.21, 0.21, 0.014, cyan, { x: s * 1.009, y: 1.44, z: -1.75, rz: P / 2, m: T.gloss }, 20);
+    for (const [dy, dz] of [[0.25, -0.24], [0.36, -0.08], [0.36, 0.08], [0.25, 0.24]]) g.cyl(0.075, 0.075, 0.014, cyan, { x: s * 1.009, y: 1.44 + dy, z: -1.75 + dz, rz: P / 2, m: T.gloss }, 14);
+    g.tube([[s * 0.94, 1.36, 2.02], [s * 0.92, 1.72, 1.5], [s * 0.83, 2.05, 0.86]], 0.035, 0x111316, { m: T.plastic }, 10, 6);
   }
-  for (const z of [-2.2, -1.2, -0.2, 0.6]) g.rbox(1.6, 0.04, 0.05, 0.01, dark, { y: 2.53, z, m: T.metal });
-  const seams = new GB();
-  for (let i = 0; i < 6; i++) kitCube(g, seams, 0.3 + (i % 2) * 0.36, 2.71, -1.9 + Math.floor(i / 2) * 0.4, 0.3);
-  g.cyl(0.012, 0.012, 0.7, dark, { x: -0.6, y: 2.76, z: 0.35, m: T.metal }, 6); // whip aerial
+  g.dry(n);
+  // three screens of light on the dashboard: figures, a radar, figures
+  for (const x of [-0.6, -0.24, 0.12]) {
+    for (const s of [-1, 1]) seams.box(0.32, 0.006, 0.004, 0x9ab0b8, { x, y: 1.45 + s * 0.09, z: 1.6 }).box(0.006, 0.18, 0.004, 0x9ab0b8, { x: x + s * 0.16, y: 1.45, z: 1.6 }).torus(0.045 + s * 0.02, 0.003, 0xffffff, { x: -0.24, y: 1.45, z: 1.6 }, 4, 20);
+    if (x !== -0.24) for (let i = 0; i < 6; i++) seams.box(0.02, 0.02 + ((i * 7) % 5) * 0.022, 0.004, 0xffffff, { x: x - 0.1 + i * 0.04, y: 1.45, z: 1.6 });
+  }
+  for (const s of [-1, 1]) {
+    for (const z of [1.2, 0.43]) g.box(0.012, 0.86, 0.012, 0x1b1d21, { x: s * 1.012, y: 0.8, z }); // cab door seams
+    g.rbox(0.03, 0.04, 0.16, 0.01, 0xc9ced3, { x: s * 1.015, y: 1.14, z: 0.56, ...M }); // door handles
+    g.rbox(0.18, 0.07, 0.12, 0.03, 0xe8ebee, { x: s * 1.09, y: 1.34, z: 1.3, m: T.gloss }); // mirrors: cameras
+    g.rbox(0.62, 0.28, 0.22, 0.05, dark, { x: s * 0.94, y: 0.5, z: 2.46, ry: s * 0.62, ...M }).torus(0.045, 0.014, 0xaab0b6, { x: s * 0.5, y: 0.38, z: 2.76, ry: P / 2, ...M }, 6, 12);
+    g.cyl(0.07, 0.07, 2.9, 0xb7bec5, { x: s * 0.1 - 0.5, y: 2.41, z: -0.75, rx: P / 2, ...M }, 10); // relay mast sections
+    g.cyl(0.06, 0.06, 1.5, dark, { y: 0.2, z: s > 0 ? 1.6 : -1.7, rz: P / 2, ...M }); // axles
+    for (const z of [0.5, -0.85, -2.2]) g.box(0.05, 0.2, 0.1, dark, { x: s * 0.8, y: 2.23, z, ...M }); // the rack's feet
+    // head lamps round the corners: dark panes, and in them the lines of light of the owner's picture; a lamp in each corner of the bumper
+    for (const [x, z, a, w] of [[0.57, 2.625, 0.12, 0.34], [0.865, 2.535, 0.66, 0.33]]) {
+      const o = { x: s * x, z, ry: s * a }, l = { ...o, z: z + 0.025 };
+      g.rbox(w, 0.27, 0.05, 0.02, 0x0b0c0e, { ...o, y: 0.83, m: T.gloss }); lights.box(w * 0.94, 0.022, 0.03, 0xffffff, { ...l, y: 0.94 }).box(0.13, 0.045, 0.03, 0xffffff, { ...l, y: 0.86 });
+    }
+    lights.box(0.022, 0.21, 0.03, 0xffffff, { x: s * 0.985, y: 0.835, z: 2.47, ry: s * 0.66 }).box(0.17, 0.022, 0.03, 0xffffff, { x: s * 0.925, y: 0.73, z: 2.52, ry: s * 0.66 }).box(0.13, 0.06, 0.03, 0xffffff, { x: s * 0.97, y: 0.52, z: 2.57, ry: s * 0.62 });
+    tail.rbox(0.05, 0.7, 0.05, 0.02, 0xff2040, { x: s * 0.9, y: 1.3, z: -2.74 });
+  }
+  // the relay cubes, 5.4 cm on the roof and 3.6 cm on the shelves (v80, the owner: "only 18% of their current size"): graphite, a cyan line of light through each row
+  for (let i = 0; i < 48; i++) g.box(0.054, 0.054, 0.054, 0x2b3038, { x: 0.18 + (i % 8) * 0.075, y: 2.36, z: -2.2 + (i >> 3) * 0.075, ...M });
+  for (let i = 0; i < 6; i++) seams.box(0.58, 0.006, 0.0545, 0xffffff, { x: 0.4425, y: 2.36, z: -2.2 + i * 0.075 });
   // the cargo bays behind the doors: a dark opening with two shelves of relay cubes (graphite faces, cyan seams)
   const bay = new GB(), rk = new GB(), rb = new GB(); // (rk, rb: the rear one's, on its own: in the ending one looks right in)
-  rk.box(1.64, 1.82, 0.01, 0x0d0f12, { y: 1.34, z: -2.762, m: T.plain }); g.box(0.01, 1.31, 1.31, 0x0d0f12, { x: 1.006, y: 1.495, z: -0.475, m: T.plain });
+  rk.box(1.64, 1.64, 0.01, 0x0d0f12, { y: 1.26, z: -2.762, m: T.plain }); g.box(0.01, 1.16, 1.31, 0x0d0f12, { x: 1.006, y: 1.42, z: -0.475, m: T.plain });
   for (const z of [-0.9125, -0.0375]) g.box(0.01, 0.39, 0.435, 0x0d0f12, { x: 1.006, y: 0.645, z, m: T.plain }); // (v51) round the snack fridge
-  for (const y of [0.98, 1.62]) {
-    rk.box(1.6, 0.03, 0.03, 0x8a9099, { y: y - 0.13, z: -2.768, m: T.metal }); g.box(0.03, 0.03, 1.27, 0x8a9099, { x: 1.009, y: y - 0.13, z: -0.475, m: T.metal });
-    for (let i = 0; i < 9; i++) {
-      const rear = i < 5, x = rear ? -0.6 + i * 0.3 : 1.012, z = rear ? -2.767 : -0.93 + (i - 5) * 0.3, sx = rear ? 1 : 0, sz = rear ? 0 : 1;
-      (rear ? rk : g).box(0.2 * sx + 0.006 * sz, 0.2, 0.2 * sz + 0.006 * sx, 0x4a525d, { x, y, z, m: T.metal });
-      const o = { x: rear ? x : 1.016, y, z: rear ? -2.771 : z };
-      (rear ? rb : bay).box(0.205 * sx + 0.004 * sz, 0.014, 0.205 * sz + 0.004 * sx, 0xffffff, o).box(0.014 * sx + 0.004 * sz, 0.205, 0.014 * sz + 0.004 * sx, 0xffffff, o);
+  for (const y of [0.88, 1.19, 1.5, 1.81]) {
+    rk.box(1.6, 0.03, 0.03, 0x8a9099, { y: y - 0.035, z: -2.768, ...M }); g.box(0.03, 0.03, 1.27, 0x8a9099, { x: 1.009, y: y - 0.035, z: -0.475, ...M });
+    for (const u of [0, 0.045]) {
+      for (let i = 0; i < 31; i++) i < 17 ? rk.box(0.036, 0.036, 0.006, 0x4a525d, { x: (i - 8) * 0.09, y: y + u, z: -2.767, ...M }) : g.box(0.006, 0.036, 0.036, 0x4a525d, { x: 1.012, y: y + u, z: -1.02 + (i - 17) * 0.084, ...M });
+      rb.box(1.5, 0.005, 0.004, 0xffffff, { y: y + u, z: -2.771 }); bay.box(0.004, 0.005, 1.14, 0xffffff, { x: 1.016, y: y + u, z: -0.475 });
     }
   }
   // loading bays painted on the asphalt behind the van and beside the side door: they light up when Purr steps in
   const marks = new GB();
   const frame = (cx, cz, w, d) => { for (const [a, b, ww, dd] of [[0, -d / 2, w, 0.07], [0, d / 2, w, 0.07], [-w / 2, 0, 0.07, d], [w / 2, 0, 0.07, d]]) marks.box(ww, 0.01, dd, 0xffffff, { x: cx + a, y: 0.03, z: cz + b }); };
   frame(0, -3.95, 2.1, 1.9); frame(0, -3.95, 0.42, 0.42); frame(1.95, -0.47, 1.45, 1.6); frame(1.95, -0.47, 0.42, 0.42);
-  for (const s of [-1, 1]) {
-    lights.rbox(0.34, 0.15, 0.05, 0.03, 0xffffff, { x: s * 0.68, y: 1.0, z: 2.67 });
-    tail.rbox(0.1, 0.5, 0.05, 0.02, 0xff2040, { x: s * 0.9, y: 1.25, z: -2.75 });
-  }
   const extra = new Mesh(g.build(), SHARED.near);
   body.castShadow = body.receiveShadow = extra.castShadow = extra.receiveShadow = true;
   const headMat = nearHole(glowMat({ color: hdr(0xffffff, 0.4) })), tailMat = nearHole(glowMat({ color: hdr(0xff3048, 0.5) }));
   const beaconMat = nearHole(glowMat({ color: hdr(0xffa020, 1), vertexColors: false }));
-  const beacon = new Mesh(new GB().cyl(0.09, 0.12, 0.13, 0xffffff, { y: 2.49, z: 0.72 }, 14).build(), beaconMat);
+  const beacon = new Mesh(new GB().cyl(0.09, 0.12, 0.13, 0xffffff, { y: 2.24, z: 0.86 }, 14).build(), beaconMat);
   const seamMat = nearHole(glowMat({ color: hdr(PAL.cyan, 1.8) })), bayMat = glowMat({ color: hdr(PAL.cyan, 0.8), vertexColors: false });
-  root.add(body, glass, extra, new Mesh(lights.build(), headMat), new Mesh(tail.build(), tailMat), beacon, new Mesh(seams.build(), seamMat), new Mesh(bay.build(), seamMat));
-  const paintMarks = new Mesh(marks.build(), bayMat), rack = new Group().add(new Mesh(rk.build(), SHARED.near), new Mesh(rb.build(), seamMat)), tg = tyre(new GB(), 0, 0, 0, 1, 0.38, 0.26, 0xb9c0c7).build(); root.add(paintMarks, rack);
+  up.add(body, glass, extra, new Mesh(lights.build(), headMat), new Mesh(tail.build(), tailMat), beacon, new Mesh(seams.build(), seamMat), new Mesh(bay.build(), seamMat));
+  // an off-road tyre: the plain one with two rows of lugs and a dark rim
+  const tg = tyre(new GB(), 0, 0, 0, 1, 0.47, 0.4, 0x33373d);
+  n = tg.vc; for (let i = 0; i < 52; i++) { const a = (i / 26) * P, s = i & 1 ? 1 : -1, y = Math.cos(a), z = Math.sin(a); tg.box(0.15, 0.06, 0.075, 0x17181a, { x: s * 0.1, y: y * 0.48, z: z * 0.48, rx: a, ry: s * 0.2, m: T.plastic }).box(0.05, 0.13, 0.06, 0x17181a, { x: s * 0.185, y: y * 0.43, z: z * 0.43, rx: a, m: T.plastic }); } tg.dry(n);
+  const paintMarks = new Mesh(marks.build(), bayMat), rack = new Group().add(new Mesh(rk.build(), SHARED.near), new Mesh(rb.build(), seamMat)), tb = tg.build(); root.add(paintMarks); up.add(rack);
   // (v60: the wheels turn, now that it drives in the ending)
-  const rolls = [-1, 1].flatMap((s) => [1.72, -1.76].map((z) => { const w = new Mesh(tg, SHARED.near); w.position.set(s * 0.865, 0.38, z); w.rotation.y = s < 0 ? P : 0; w.castShadow = w.receiveShadow = true; root.add(w); return w; }));
+  const rolls = [-1, 1].flatMap((s) => [1.6, -1.7].map((z) => { const w = new Mesh(tb, SHARED.near); w.position.set(s * 0.84, 0.5, z); w.rotation.y = s < 0 ? P : 0; w.castShadow = w.receiveShadow = true; root.add(w); return w; }));
   // rear doors hinge at the corners (pivot groups); the side door slides out and back along the body. Their
   // windows are dark privacy glass in a black rubber frame.
   const tint = nearHole(new MeshPhysicalMaterial({ color: 0x07090c, roughness: 0.04, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2 }));
   const rear = [-1, 1].map((s) => {
     const piv = new Group(); piv.position.set(s * 0.84, 0, -2.79);
-    const d = new GB().rbox(0.82, 1.84, 0.03, 0.012, 0xffffff, { x: -s * 0.42, y: 1.34 }).rbox(0.64, 0.54, 0.036, 0.05, 0x111316, { x: -s * 0.42, y: 1.84 })
-      .rbox(0.05, 0.16, 0.04, 0.01, 0xc9ced3, { x: -s * 0.72, y: 1.25, z: -0.03 });
-    const m = new Mesh(d.build(), paint); m.castShadow = true; piv.add(m, new Mesh(new GB().rbox(0.58, 0.48, 0.04, 0.045, 0xffffff, { x: -s * 0.42, y: 1.84 }).build(), tint)); root.add(piv);
+    const d = new GB().rbox(0.82, 1.66, 0.03, 0.012, 0xffffff, { x: -s * 0.42, y: 1.26 }).rbox(0.64, 0.5, 0.036, 0.05, 0x111316, { x: -s * 0.42, y: 1.7 })
+      .rbox(0.05, 0.16, 0.04, 0.01, 0xc9ced3, { x: -s * 0.72, y: 1.2, z: -0.03 });
+    const m = new Mesh(d.build(), paint); m.castShadow = true; piv.add(m, new Mesh(new GB().rbox(0.58, 0.44, 0.04, 0.045, 0xffffff, { x: -s * 0.42, y: 1.7 }).build(), tint)); up.add(piv);
     return piv;
   });
   const side = new Group(); side.position.set(1.03, 0, -0.475);
-  const sd = new GB().rbox(0.025, 1.78, 1.35, 0.01, 0xffffff, { y: 1.31 }).rbox(0.032, 0.46, 1.06, 0.05, 0x111316, { y: 1.9, z: 0.1 })
-    .box(0.03, 0.16, 1.35, cyan, { y: 1.08 }).rbox(0.04, 0.05, 0.18, 0.01, 0xc9ced3, { x: 0.02, y: 1.25, z: 0.5 });
-  const sm = new Mesh(sd.build(), paint); sm.castShadow = true; side.add(sm, new Mesh(new GB().rbox(0.036, 0.4, 1.0, 0.045, 0xffffff, { y: 1.9, z: 0.1 }).build(), tint)); root.add(side);
+  const sd = new GB().rbox(0.025, 1.6, 1.35, 0.01, 0xffffff, { y: 1.22 }).rbox(0.032, 0.44, 1.06, 0.05, 0x111316, { y: 1.72, z: 0.1 })
+    .box(0.03, 0.14, 1.35, cyan, { y: 1.05 }).rbox(0.04, 0.05, 0.18, 0.01, 0xc9ced3, { x: 0.02, y: 1.18, z: 0.5 });
+  const sm = new Mesh(sd.build(), paint); sm.castShadow = true; side.add(sm, new Mesh(new GB().rbox(0.036, 0.38, 1.0, 0.045, 0xffffff, { y: 1.72, z: 0.1 }).build(), tint)); up.add(side);
   // (v51, the owner's snacks) a mini fridge built in under the side bay's lower shelf. Like the cube racks it is drawn
   // within the 1.7 cm between the van's side and its closed sliding door: a lit white inside (it glows while open)
   // with a wire shelf, two tins and a bottle, the day's snack pouch on the shelf, a mint frame, and a mint door with
@@ -213,8 +229,8 @@ export function makeVan() {
   const snackIn = new Mesh(new GB().rbox(0.004, 0.13, 0.1, 0.014, 0x5b2bc9, { x: 1.0135, y: 0.725, z: -0.52, m: T.gloss }).rbox(0.0045, 0.06, 0.07, 0.008, 0xf2ede2, { x: 1.0137, y: 0.72, z: -0.52 })
     .box(0.005, 0.026, 0.044, 0xff9a2e, { x: 1.0138, y: 0.72, z: -0.52 }).build(), SHARED.near);
   fridge.add(new Mesh(new GB().box(0.01, 0.37, 0.43, 0xffffff, { x: 1.006, y: 0.645, z: Z0 }).build(), fridgeMat), new Mesh(fr.build(), SHARED.near), door, snackIn);
-  root.add(fridge);
-  return { root, beaconMat, rear, side, bayMat, fridgeDoor: door, snackIn, fridgeMat, rolls, headMat, marks: paintMarks, rack, hole: paint.bay };
+  up.add(fridge);
+  return { root, up, beaconMat, rear, side, bayMat, fridgeDoor: door, snackIn, fridgeMat, rolls, headMat, marks: paintMarks, rack, hole: paint.bay };
 }
 
 // ================================================================= PICKUPS, DELIVERIES, TRAPS, PROJECTILES
